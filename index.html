@@ -1663,10 +1663,10 @@ function viewStaff(){
   const mId=h('input',{id:'mn-id',style:'direction:ltr',placeholder:'الرقم الذي يظهر عند الموظف'}),mName=h('input',{id:'mn-name'}),mRole=h('select',{id:'mn-role','aria-label':'الدور'},['admin','office','review','orders','strass'].map(k=>h('option',{value:k},ROLES[k])));
   const manual=h('div',{class:'card'},h('strong',{},'إضافة بالرقم (إن لم يظهر في البحث)'),h('p',{class:'muted',style:'margin:6px 0 0'},'يفتح الموظف الصفحة فيظهر له رقم حسابه، فينسخه ويرسله لكِ، ثم تلصقينه هنا.'),h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:2;min-width:200px'},'رقم الحساب',mId),h('label',{},'الاسم',mName),h('label',{},'الدور',mRole),h('button',{class:'btn',type:'button',onclick:async()=>{const id=mId.value.trim();if(!id){toast('ألصقي رقم الحساب');return}try{await db.doc('roles/'+id).set({role:mRole.value,name:mName.value.trim()});mId.value='';mName.value='';toast('تمت الإضافة')}catch(e){toast('تعذر الحفظ')}}},'تعيين')));
   const pN=h('input',{id:'pn-name'}),pP=h('input',{id:'pn-pin',inputmode:'numeric',placeholder:'٤ إلى ٨ أرقام',autocomplete:'off'}),pR=h('select',{id:'pn-role','aria-label':'الدور'},['admin','office','review','orders','strass'].map(k=>h('option',{value:k},ROLES[k])));
-  const pinCard=h('div',{class:'card',style:'border-color:var(--gold)'},h('strong',{},'موظف برمز سري (الأسهل)'),h('p',{class:'muted',style:'margin:6px 0 0'},'اكتبي اسم الموظف ورمزًا سريًا تعطينه له. يفتح الرابط ويكتب الرمز فيدخل بدوره مباشرة، دون الحاجة لرقم حساب.'),
-    h('div',{class:'row',style:'margin-top:10px'},h('label',{},'الاسم',pN),h('label',{},'الرمز السري',pP),h('label',{},'الدور',pR),h('button',{class:'btn',type:'button',onclick:async()=>{const nm=pN.value.trim(),pn=pP.value.trim();if(!nm||!/^\d{4,8}$/.test(pn)){toast('اكتبي الاسم ورمزًا من ٤ إلى ٨ أرقام');return}try{const id='pin_'+Math.random().toString(36).slice(2,10);await db.doc('roles/'+id).set({role:pR.value,name:nm,pinHash:await pinHash(id,pn)});await db.doc('directory/'+id).set({name:nm});pN.value='';pP.value='';toast('تمت الإضافة')}catch(e){toast('تعذر الحفظ')}}},'إضافة')));
+  const pinCard=h('div',{class:'card',style:'border-color:var(--gold)'},h('strong',{},'موظف برمز سري (الأسهل)'),h('p',{class:'muted',style:'margin:6px 0 0'},'اكتبي الاسم والدور بس. الموظفة تفتح الرابط، تختار اسمها، وتحط رمزها السري بنفسها أول مرة. انتي ما تعرفيش الرمز.'),
+    h('div',{class:'row',style:'margin-top:10px'},h('label',{},'الاسم',pN),h('label',{},'الدور',pR),h('button',{class:'btn',type:'button',onclick:async()=>{const nm=pN.value.trim();if(!nm){toast('اكتبي الاسم');return}try{const id='pin_'+Math.random().toString(36).slice(2,10);await db.doc('roles/'+id).set({role:pR.value,name:nm});await db.doc('directory/'+id).set({name:nm,pending:true});pN.value='';toast('تمت الإضافة')}catch(e){toast('تعذر الحفظ')}}},'إضافة')));
   function draw(){
-    list.replaceChildren(S.roles.length?h('div',{class:'tablewrap'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الموظف'),h('th',{},'الدور'),h('th',{}))),h('tbody',{},S.roles.map(r=>h('tr',{},h('td',{},(r.name||r.id)+(r.pinHash?' 🔑':'')),h('td',{},ROLES[r.role]||r.role),h('td',{},confirmBtn('إزالة',()=>Promise.all([db.doc('roles/'+r.id).delete(),db.doc('directory/'+r.id).delete()])))))))):empty('لا يوجد موظفون بعد.'));
+    list.replaceChildren(S.roles.length?h('div',{class:'tablewrap'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الموظف'),h('th',{},'الدور'),h('th',{}))),h('tbody',{},S.roles.map(r=>h('tr',{},h('td',{},(r.name||r.id)+(r.pinHash?' 🔑':' ⏳ في انتظار اختيار الرمز')),h('td',{},ROLES[r.role]||r.role),h('td',{},confirmBtn('إزالة',()=>Promise.all([db.doc('roles/'+r.id).delete(),db.doc('directory/'+r.id).delete()])),(r.pinHash&&r.id!==S.uid)?confirmBtn('مسح الرمز',()=>Promise.all([db.doc('roles/'+r.id).set({role:r.role,name:r.name}),db.doc('directory/'+r.id).set({name:r.name,pending:true})])):null)))))):empty('لا يوجد موظفون بعد.'));
   }
   root.append(importCard(),h('h2',{},'إضافة موظف'),pinCard,h('h2',{},'الموظفين'),list,
     h('div',{class:'note'},'الأدوار: ',h('b',{},'المالكة'),': ترى كل شيء وتدير الموظفين. ',h('b',{},'مسؤول'),' (يامن): يرى كل شيء كالمالكة عدا تبويب الموظفين. ',h('b',{},'مدير المكتب'),' (أحمد مصطفى): الشحن والتجهيز، واستلام شغل أحمد - شغل، والمرتجعات، وتوريد الفلوس من المصطفى، دون التكلفة أو الأرباح. ',h('b',{},'حسابات + موديريتور'),' (هدير): متابعة الأوردرات وحالتها (مرتجع أو مُسلَّم …)، وتسجيل الطلبات وتعديلها والبحث عن طلب. ',h('b',{},'موديريتور'),': تسجيل الطلبات وتعديلها والبحث عن طلب. الفصل بين الأدوار يتم على مستوى الشاشة، فهو ليس حماية كاملة ضد موظف يملك خبرة تقنية.'));
@@ -1948,17 +1948,32 @@ async function showLogin(msg){
   fClearShell();
   $('#main').replaceChildren(h('div',{class:'empty'},'جاري التحميل...'));
   let dir=[],okRead=true;
-  try{const q=await fdb.collection('directory').get();dir=q.docs.map(d=>({id:d.id,name:(d.data()||{}).name||d.id}))}catch(e){okRead=false}
+  try{const q=await fdb.collection('directory').get();dir=q.docs.map(d=>({id:d.id,name:(d.data()||{}).name||d.id,pending:(d.data()||{}).pending===true}))}catch(e){okRead=false}
   if(!okRead){$('#main').replaceChildren(h('div',{class:'empty'},'تعذّر الاتصال بقاعدة البيانات. تأكدي من الإنترنت وحدّثي الصفحة.',h('div',{style:'margin-top:10px'},h('button',{class:'btn small',type:'button',onclick:()=>location.reload()},'تحديث'))));return}
   if(!dir.length){fShowSetup();return}
-  const sel=h('select',{id:'lg-name','aria-label':'الاسم'},dir.map(r=>h('option',{value:r.id},r.name)));
+  const sel=h('select',{id:'lg-name','aria-label':'الاسم'},dir.map(r=>h('option',{value:r.id},r.name+(r.pending?' (أول دخول)':''))));
   const pin=h('input',{id:'lg-pin',type:'password',inputmode:'numeric',autocomplete:'off',placeholder:'الرمز السري','aria-label':'الرمز السري'});
+  const pin2=h('input',{id:'lg-pin2',type:'password',inputmode:'numeric',autocomplete:'off',placeholder:'اكتبيه تاني للتأكيد','aria-label':'تأكيد الرمز'});
+  const first=h('div',{hidden:true},h('p',{class:'muted',style:'margin:10px 0 0'},'ده أول دخول ليكي. اختاري رمزًا سريًا من ٦ إلى ٨ أرقام، واحفظيه. محدش تاني يعرفه.'),h('label',{style:'display:block;margin-top:10px'},'تأكيد الرمز',pin2));
+  const isPend=()=>{const r=dir.find(x=>x.id===sel.value);return !!(r&&r.pending)};
+  const sync=()=>{first.hidden=!isPend()};
+  sel.addEventListener('change',sync);sync();
   let busy=false;
-  const go=async()=>{if(busy)return;const id=sel.value;if(!id||!pin.value.trim())return;busy=true;try{const hs=await pinHash(id,pin.value);try{await fJoinAs(id,hs)}catch(e){toast('الرمز غير صحيح');pin.value='';return}pinSet({id,h:hs});const ok=await fEnterWith(id);if(!ok)toast('تعذّر الدخول، حاولي مرة أخرى')}finally{busy=false}};
-  pin.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+  const go=async()=>{if(busy)return;const id=sel.value;if(!id||!pin.value.trim())return;busy=true;
+    try{
+      const hs=await pinHash(id,pin.value);
+      if(isPend()){
+        if(!/^\d{6,8}$/.test(pin.value.trim())){toast('الرمز لازم يكون من ٦ إلى ٨ أرقام');return}
+        if(pin.value.trim()!==pin2.value.trim()){toast('الرمزين مش متطابقين');return}
+        try{await fdb.doc('roles/'+id).update({pinHash:hs});await fdb.doc('directory/'+id).update({pending:false})}catch(e){toast('الاسم ده اتسجّل بالفعل، حدّثي الصفحة');return}
+      }
+      try{await fJoinAs(id,hs)}catch(e){toast('الرمز غير صحيح');pin.value='';return}
+      pinSet({id,h:hs});const ok=await fEnterWith(id);if(!ok)toast('تعذّر الدخول، حاولي مرة أخرى')
+    }finally{busy=false}};
+  pin.addEventListener('keydown',e=>{if(e.key==='Enter'&&!isPend())go()});
   $('#main').replaceChildren(h('div',{class:'card',style:'max-width:420px;margin:20px auto;border-color:var(--gold)'},h('strong',{},'تسجيل الدخول'),
     msg?h('p',{class:'muted'},msg):null,
-    h('label',{style:'display:block;margin-top:10px'},'الاسم',sel),h('label',{style:'display:block;margin-top:10px'},'الرمز السري',pin),h('button',{class:'btn',type:'button',style:'margin-top:12px',onclick:go},'دخول')));
+    h('label',{style:'display:block;margin-top:10px'},'الاسم',sel),h('label',{style:'display:block;margin-top:10px'},'الرمز السري',pin),first,h('button',{class:'btn',type:'button',style:'margin-top:12px',onclick:go},'دخول')));
 }
 function fShowSetup(){
   const nm=h('input',{id:'su-name',placeholder:'الاسم',autocomplete:'off'}),pn=h('input',{id:'su-pin',type:'password',inputmode:'numeric',autocomplete:'off',placeholder:'٦ إلى ٨ أرقام'});

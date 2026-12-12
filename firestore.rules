@@ -6,11 +6,15 @@ service cloud.firestore {
     function member() {
       return signedIn()
         && exists(/databases/$(database)/documents/members/$(request.auth.uid))
-        && exists(/databases/$(database)/documents/roles/$(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.roleId));
+        && exists(/databases/$(database)/documents/roles/$(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.roleId))
+        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.h
+           == get(/databases/$(database)/documents/roles/$(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.roleId)).data.pinHash;
     }
     match /directory/{id} {
       allow read: if signedIn();
       allow write: if member() || (signedIn() && !setupDone());
+      allow update: if signedIn() && resource.data.pending == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending']);
     }
     match /meta/{id} {
       allow read: if signedIn();
@@ -25,6 +29,8 @@ service cloud.firestore {
     match /roles/{id} {
       allow read: if member();
       allow write: if member() || (signedIn() && !setupDone());
+      allow update: if signedIn() && !('pinHash' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinHash']);
     }
     match /{col}/{doc} {
       allow read, write: if member() && col in ['products','moves','orders','expenses','fixed','salaries','suppliers','purchases','payments','collections','cashbox','staffpay','wip','loans','assets','auditlog','flags','strass','notices'];
