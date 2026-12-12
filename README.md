@@ -1,1 +1,2 @@
-# Selia-system
+# Selia System
+نظام إدارة سيليا. الكود عام، والبيانات خاصة في Firebase ومحمية بالرمز السري وقواعد قاعدة البيانات (`firestore.rules`).
