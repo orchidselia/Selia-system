@@ -957,7 +957,7 @@ function viewOrders(){
       window.scrollTo({top:form.getBoundingClientRect().top+window.scrollY-60,behavior:'smooth'})}},'تعبئة النموذج'),h('button',{class:'btn ghost',type:'button',onclick:()=>{pasteTa.value='';pasteMsg.replaceChildren()}},'حذف')),pasteMsg);
   const newBox=h('details',{class:'newbox',id:'o-new'},h('summary',{},'＋ تسجيل طلب جديد (لصق النص أو كتابته)'),pasteBox,form);
   root.append(lastBox,...(canCreate?[newBox]:[]),h('h2',{},'الطلبات'),h('div',{class:'ordbar'},nameQ,dayIn,h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';nameQ.value='';drawList()}},'مسح')),chips,listBox,h('p',{class:'note'},'تُخصم الكمية من اللون عند تحويل الطلب إلى "تم الشحن"، وتُعاد إذا أصبح "مرتجع" أو "ملغي". تسجّل الموظفات الطلبات ويؤكدنها، ويؤكد المجهِّز الشحن والمرتجع.'));
-  if(noNums()){chips.hidden=true;const ob=root.querySelector('.ordbar');if(ob&&ob.children.length>2){ob.children[1].hidden=true;ob.children[2].hidden=true}}
+  if(noNums())chips.hidden=true;
   return{el:root,refresh:()=>{if(S.ordFilter){st.filter=S.ordFilter;S.ordFilter=null}drawAvail();drawList()},init:()=>{drawAvail();drawItems();drawList()}};
 }
 
@@ -1693,10 +1693,11 @@ function viewReturns(){
 function viewReview(){
   const root=h('div');const dayIn=h('input',{type:'date',id:'rv-day','aria-label':'يوم معين'});const box=h('div');
   dayIn.addEventListener('change',()=>draw());
+  const rq=h('input',{type:'search',id:'rv-q',placeholder:'🔍 ابحثي بالاسم أو الرقم','aria-label':'بحث بالاسم أو الرقم'});rq.addEventListener('input',()=>draw());
   const dk=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   const RST={shipped:'تم الشحن',delivered:'تم التسليم',returned:'مرتجع'};
   function draw(){
-    const a=S.orders.filter(o=>RST[o.status]&&(!dayIn.value||dk(o.ts)===dayIn.value)).sort((x,y)=>y.ts-x.ts).slice(0,300);
+    const rqn=norm(rq.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim());const a=S.orders.filter(o=>RST[o.status]&&(!dayIn.value||dk(o.ts)===dayIn.value)&&(!rqn||norm(o.customer).includes(rqn)||String(o.phone||'').includes(rqn))).sort((x,y)=>y.ts-x.ts).slice(0,300);
     if(!a.length){box.replaceChildren(empty('لا توجد أوردرات خارجة في هذا اليوم.'));return}
     const gs=[];a.forEach(o=>{const k=dk(o.ts);let g=gs[gs.length-1];if(!g||g.k!==k){g={k,ts:o.ts,os:[]};gs.push(g)}g.os.push(o)});
     box.replaceChildren(...gs.flatMap(g=>{
@@ -1705,7 +1706,7 @@ function viewReview(){
       return[h('h3',{class:'dayhead'},new Date(g.ts).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),h('span',{class:'muted',style:'font-weight:400'},(noNums()?'':' · خرج '+fmt(out.length))+(noNums()?'':S.role==='owner'?' ('+egp(outT)+')':'')+(noNums()?'':' · مرتجع '+fmt(ret.length))+(S.role==='owner'?' ('+egp(retT)+')':'')+((S.role==='owner'&&refLoss)?' · شحن مرتجع رُفض دفعه '+egp(refLoss):''))),
         h('div',{class:'tablewrap'},h('table',{},h('thead',{},h('tr',{},h('th',{},'العميلة'),h('th',{},'الحالة'),h('th',{},'المنتجات'),h('th',{},'الشحن'),h('th',{},'الإجمالي'),h('th',{},'ملاحظة'))),h('tbody',{},g.os.map(o=>h('tr',{},h('td',{class:'name'},o.customer+' · '+o.gov),h('td',{},h('span',{class:'pill ps-'+o.status+' '+STCLASS[o.status]},RST[o.status])),h('td',{},egp(orderTotal(o))),h('td',{},egp(o.shipping||0)),h('td',{},egp(orderTotal(o)+(o.shipping||0))),h('td',{class:'muted'},(o.status==='returned'?(o.retShip==='refused'?'رفضت تدفع الشحن':o.retShip==='paid'?'دفعت الشحن':'لم يُحدَّد الشحن بعد'):'')+(o.credit?' آجل':'')+(o.wholesale?' جملة':'')))))))]}));
   }
-  root.append(h('h2',{},'مراجعة الأوردرات الخارجة'),h('p',{class:'muted'},'الأوردرات المشحونة والمسلَّمة والمرتجعة، يومًا بعد يوم، لمراجعة حساباتها.'),h('div',{class:'row',style:'margin:8px 0'},h('label',{},'يوم معين ',dayIn),h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';draw()}},'كل الأيام')),box);
+  root.append(h('h2',{},'مراجعة الأوردرات الخارجة'),h('p',{class:'muted'},'الأوردرات المشحونة والمسلَّمة والمرتجعة، يومًا بعد يوم، لمراجعة حساباتها.'),h('div',{class:'row',style:'margin:8px 0'},h('label',{style:'flex:1;min-width:200px'},'بحث',rq),h('label',{},'يوم معين ',dayIn),h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';draw()}},'كل الأيام')),box);
   return{el:root,refresh:draw,init:draw};
 }
 
