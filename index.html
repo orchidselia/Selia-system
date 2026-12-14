@@ -286,7 +286,7 @@ let db=null,userCap=null;
 const canMoney=()=>S.role==='owner'||S.role==='accounts';
 const MASC=[['حدّدي','حدّد'],['حددي','حدد'],['اكتبي','اكتب'],['سجّلي','سجّل'],['سجلي','سجل'],['علّمي','علّم'],['علمي','علم'],['ابحثي','ابحث'],['الصقي','الصق'],['اختاري','اختر'],['راجعي','راجع'],['أضيفي','أضف'],['اضغطي','اضغط'],['استلمتيه','استلمته'],['استلمتِه','استلمته'],['استلمتِ','استلمت'],['لكِ','لك'],['عندكِ','عندك'],['جرّبي','جرّب'],['تأكدي','تأكد'],['ادخلي','ادخل'],['بتسجلي','بتسجل'],['بتطابقي','بتطابق'],['بتعلّمي','بتعلّم'],['بتراجعي','بتراجع'],['افتحي','افتح'],['شوفي','شوف'],['إنتِ','إنت'],['تقدري','تقدر'],['تحتاجي','تحتاج'],['تعدّلي','تعدّل'],['تحذفي','تحذف'],['اطلبي','اطلب']];
 const mascT=t=>{if(!t)return t;let r=t;for(const[a,b]of MASC)if(r.includes(a))r=r.split(a).join(b);return r};
-function toast(t){if(S.role==='office')t=mascT(t);const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+function toast(t){if(S.role==='office')t=mascT(t);window._lt=t;const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 const monthKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const nowMonth=()=>monthKey(Date.now());
 const active=()=>S.products.filter(p=>p.status!=='D');
@@ -414,9 +414,20 @@ function pendingState(){
   return{ready,missing};
 }
 let _lastReady=null,_lastConf=null,_lastBad=null,_lastCanc=null,_lastFlag=null,_lastFix=null;
-function beep(k){try{const C=window.AudioContext||window.webkitAudioContext;const c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);
-  if(k==='alert'){o.type='square';g.gain.value=.22;o.frequency.value=988;o.start();[[150,740],[300,988],[450,740],[600,988]].forEach(([t,f])=>setTimeout(()=>{o.frequency.value=f},t));setTimeout(()=>{o.stop();c.close()},780);return}
-  o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.frequency.value=1175},160);setTimeout(()=>{o.stop();c.close()},360)}catch(e){}}
+/* صوت وتنبيه: الصوت بيتفتح أول لمسة، وبيهتز، وبيطلع إشعار لو البرنامج في الخلفية */
+function unlockAudio(){try{const C=window.AudioContext||window.webkitAudioContext;if(!window._ac)window._ac=new C();if(window._ac.state==='suspended')window._ac.resume()}catch(e){}}
+['click','touchstart','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
+function beep(k){
+  try{
+    unlockAudio();const c=window._ac;
+    if(c){const t0=c.currentTime,seq=k==='alert'?[988,740,988,740,988,740]:[880,1175,880,1175,880,1175];
+      seq.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=k==='alert'?'square':'sine';o.frequency.value=f;o.connect(g);g.connect(c.destination);const a=t0+i*.2;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(k==='alert'?.35:.45,a+.02);g.gain.linearRampToValueAtTime(0,a+.18);o.start(a);o.stop(a+.2)})}
+    try{navigator.vibrate&&navigator.vibrate([250,120,250,120,250])}catch(e){}
+    if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){
+      navigator.serviceWorker.ready.then(r=>r.showNotification('سيليا',{body:window._lt||'في حاجة جديدة',icon:'icon-192.png',badge:'icon-192.png',vibrate:[250,120,250,120,250],tag:'selia-'+Date.now(),renotify:true,requireInteraction:true})).catch(()=>{})}
+  }catch(e){}}
+let _wl=null;async function keepAwake(){try{if('wakeLock' in navigator&&!_wl&&!document.hidden){_wl=await navigator.wakeLock.request('screen');_wl.addEventListener('release',()=>{_wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(S.role==='office'||S.role==='owner'))keepAwake()});
 function priceEditor(o){
   if(document.getElementById('pedit'))return;
   const ins=(o.items||[]).map(i=>({i,e:h('input',{type:'number',min:0,value:i.price,style:'width:90px','aria-label':'سعر القطعة'})}));
@@ -475,6 +486,9 @@ function drawAlerts(){
   const{ready}=pendingState();
   const list=(S.role==='review'||S.role==='orders')?[]:S.orders.filter(o=>ready.has(o.id));
   const bars=[];let n=0;
+  if((S.role==='office'||S.role==='owner')&&'Notification' in window&&Notification.permission==='default'&&!S.preview){
+    bars.push(h('div',{class:'alertbar',role:'status'},h('strong',{},'🔔 فعّلي تنبيهات الموبايل'),h('div',{class:'muted'},'لما البرنامج يبقى مفتوح في الخلفية والشاشة مقفولة، هيجيلك إشعار بصوت واهتزاز لما يبقى في أوردر جاهز.'),h('div',{class:'row'},h('button',{class:'btn small',type:'button',onclick:async()=>{try{await Notification.requestPermission()}catch(e){}unlockAudio();drawAlerts()}},'تفعيل'))));n++}
+  if(S.role==='office'||S.role==='owner')keepAwake();
   {const fs=fixSeenSet(),fx=S.orders.filter(o=>o.fixedAt&&Date.now()-o.fixedAt<2*864e5&&!fs.has(o.id+':'+o.fixedAt)).sort((a,b)=>b.fixedAt-a.fixedAt);
     if(_lastFix!==null&&window._armed){const f=fx.filter(o=>!_lastFix.has(o.id+':'+o.fixedAt));if(f.length)toast('✅ اتصحح أوردر '+f[0].customer+(f[0].fixedBy?' بواسطة '+f[0].fixedBy:''))}
     _lastFix=new Set(fx.map(o=>o.id+':'+o.fixedAt));
