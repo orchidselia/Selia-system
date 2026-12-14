@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141414"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-512.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="سيليا"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script></head><body>
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141414"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-512.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="سيليا"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script></head><body>
 <title>Selia</title>
 <!-- v23: merged onto 1796418442-05de -->
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -475,6 +475,8 @@ function drawAlerts(){
   const{ready}=pendingState();
   const list=(S.role==='review'||S.role==='orders')?[]:S.orders.filter(o=>ready.has(o.id));
   const bars=[];let n=0;
+  if((S.role==='owner'||S.role==='office')&&typeof fPushEnable==='function'&&window.PUSH_VAPID&&'Notification' in window&&!S.preview&&!(lsGet('pushOn')&&Notification.permission==='granted')){
+    bars.push(h('div',{class:'alertbar',role:'status'},h('strong',{},'🔔 فعّلي الإشعارات على الجهاز ده'),h('div',{class:'muted'},'هيجيلك إشعار من سيليا بصوت لما يتسجّل أوردر جديد أو يتلغي وهو في الشحن، حتى والبرنامج مقفول.'),h('div',{class:'row'},h('button',{class:'btn small',type:'button',onclick:async()=>{const r=await fPushEnable();toast(r===true?'اتفعّلت الإشعارات ✅':(r||'تعذّر التفعيل'));drawAlerts()}},'تفعيل'))));n++}
   {const fs=fixSeenSet(),fx=S.orders.filter(o=>o.fixedAt&&Date.now()-o.fixedAt<2*864e5&&!fs.has(o.id+':'+o.fixedAt)).sort((a,b)=>b.fixedAt-a.fixedAt);
     if(_lastFix!==null&&window._armed){const f=fx.filter(o=>!_lastFix.has(o.id+':'+o.fixedAt));if(f.length)toast('✅ اتصحح أوردر '+f[0].customer+(f[0].fixedBy?' بواسطة '+f[0].fixedBy:''))}
     _lastFix=new Set(fx.map(o=>o.id+':'+o.fixedAt));
@@ -2024,6 +2026,7 @@ function resolveRole(){
 }
 setTimeout(()=>{window._armed=true},5000);
 /* ====== النسخة المستقلة (GitHub Pages + Firebase) ====== */
+window.PUSH_VAPID='';
 const FB_CONFIG={apiKey:"AIzaSyBtArQhzy9UltjDEiSPdBIO7C23TuvCSjU",authDomain:"selia-system.firebaseapp.com",projectId:"selia-system",storageBucket:"selia-system.firebasestorage.app",messagingSenderId:"580957633004",appId:"1:580957633004:web:d13f11e7d6442479dda8c9"};
 const COLS=['products','moves','orders','expenses','fixed','salaries','roles','suppliers','purchases','payments','collections','cashbox','staffpay','wip','loans','assets','auditlog','flags','strass','notices'];
 let fdb=null,fuid='',_subbed=false;
@@ -2102,6 +2105,21 @@ function importCard(){
     showLogin();
   }catch(e){$('#main').replaceChildren(h('div',{class:'empty'},'تعذّر الاتصال. تأكدي من الإنترنت وحدّثي الصفحة.'))}
 })();
+
+async function fPushEnable(){
+  try{
+    if(!('Notification' in window)||!('serviceWorker' in navigator)||!firebase.messaging||!firebase.messaging.isSupported())return 'الجهاز ده مش بيدعم الإشعارات. على آيفون لازم تثبّتي التطبيق على الشاشة الرئيسية الأول.';
+    const perm=await Notification.requestPermission();if(perm!=='granted')return 'لازم تسمحي بالإشعارات من إعدادات الموبايل.';
+    const reg=await navigator.serviceWorker.ready;
+    const msg=firebase.messaging();
+    const token=await msg.getToken({vapidKey:window.PUSH_VAPID,serviceWorkerRegistration:reg});
+    if(!token)return 'ما اتعملش توكن للإشعارات.';
+    await db.doc('pushTokens/'+token.slice(-40).replace(/[^A-Za-z0-9_-]/g,'_')).set({token,role:S.deputy?'admin':S.role,name:S.name||'',ts:Date.now()});
+    try{localStorage.setItem('pushOn','1')}catch(e){}
+    try{msg.onMessage(p=>{const n=p.notification||{};toast((n.title||'')+' '+(n.body||''));try{beep('alert')}catch(e){}})}catch(e){}
+    return true;
+  }catch(e){return 'تعذّر التفعيل: '+(e.message||e.code||e)}
+}
 
 </script>
 
