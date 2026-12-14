@@ -489,7 +489,6 @@ function drawAlerts(){
   if((S.role==='office'||S.role==='owner')&&'Notification' in window&&Notification.permission==='default'&&!S.preview){
     bars.push(h('div',{class:'alertbar',role:'status'},h('strong',{},'🔔 فعّلي تنبيهات الموبايل'),h('div',{class:'muted'},'لما البرنامج يبقى مفتوح في الخلفية والشاشة مقفولة، هيجيلك إشعار بصوت واهتزاز لما يبقى في أوردر جاهز.'),h('div',{class:'row'},h('button',{class:'btn small',type:'button',onclick:async()=>{try{await Notification.requestPermission()}catch(e){}unlockAudio();drawAlerts()}},'تفعيل'))));n++}
   if(S.role==='office'||S.role==='owner')keepAwake();
-  /*SOUNDTEST*/if(S.role==='owner'||S.role==='office'){bars.push(h('div',{class:'alertbar',role:'status'},h('strong',{},'🔊 تجربة الصوت'),h('div',{class:'row'},h('button',{class:'btn small',type:'button',onclick:()=>{window._lt='تجربة: أوردر جاهز للشحن';beep()}},'صوت الأوردر الجاهز'),h('button',{class:'btn small',type:'button',onclick:()=>{window._lt='تجربة: أوردر فيه مشكلة';beep('alert')}},'صوت التنبيه')))); n++}/*ENDSOUNDTEST*/
   {const fs=fixSeenSet(),fx=S.orders.filter(o=>o.fixedAt&&Date.now()-o.fixedAt<2*864e5&&!fs.has(o.id+':'+o.fixedAt)).sort((a,b)=>b.fixedAt-a.fixedAt);
     if(_lastFix!==null&&window._armed){const f=fx.filter(o=>!_lastFix.has(o.id+':'+o.fixedAt));if(f.length)toast('✅ اتصحح أوردر '+f[0].customer+(f[0].fixedBy?' بواسطة '+f[0].fixedBy:''))}
     _lastFix=new Set(fx.map(o=>o.id+':'+o.fixedAt));
