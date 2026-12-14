@@ -33,7 +33,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinHash']);
     }
     match /{col}/{doc} {
-      allow read, write: if member() && col in ['products','moves','orders','expenses','fixed','salaries','suppliers','purchases','payments','collections','cashbox','staffpay','wip','loans','assets','auditlog','flags','strass','notices','pushTokens'];
+      allow read, write: if member() && col in ['products','moves','orders','expenses','fixed','salaries','suppliers','purchases','payments','collections','cashbox','staffpay','wip','loans','assets','auditlog','flags','strass','notices'];
     }
   }
 }
