@@ -1875,13 +1875,14 @@ function drawNotice(){
   box.replaceChildren(h('div',{class:'noticebar',role:'alert'},h('div',{class:'nt-h'},'📢 تنويه للجميع'),h('div',{class:'nt-b'},n.text),
     h('div',{class:'row',style:'margin-top:8px'},own?confirmBtn('إزالة التنويه',async()=>{try{await db.doc('notices/current').update({active:false});toast('تمت الإزالة')}catch(e){toast('تعذّر الحفظ')}},'btn small ghost','ntx'):h('button',{class:'btn small',type:'button',onclick:()=>{try{localStorage.setItem('selia_nt',String(n.ts))}catch(e){}box.replaceChildren()}},'تم، قرأته ✓'))));
 }
-function render0(){drawNotice();if(S.tab&&S.views[S.tab])S.views[S.tab].refresh();drawAlerts();autoSal();autoRent()}
+function applyOrdVis(){if(!S._ordAll)return;S.orders=S.role==='owner'?S._ordAll:S._ordAll.filter(o=>!o.credit)}
+function render0(){applyOrdVis();drawNotice();if(S.tab&&S.views[S.tab])S.views[S.tab].refresh();drawAlerts();autoSal();autoRent()}
 let _rt=0;function render(){clearTimeout(_rt);_rt=setTimeout(render0,150)}
 
 async function pinHash(id,pin){const t='selia|'+id+'|'+String(pin).trim();try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h1=0;for(const c of t)h1=(h1*31+c.charCodeAt(0))>>>0;return 'x'+h1}}
 const pinGet=()=>{try{return JSON.parse(localStorage.getItem('selia_pin')||'null')}catch(e){return null}};
 const pinSet=v=>{try{v?localStorage.setItem('selia_pin',JSON.stringify(v)):localStorage.removeItem('selia_pin')}catch(e){}};
-function loginAs(r){S.uid=r.id;S.name=r.name||'';S.pinUser=true;S.deputy=false;S.role=r.role==='admin'?'owner':r.role;if(r.role==='admin')S.deputy=true;S.views={};enter()}
+function loginAs(r){S.uid=r.id;S.name=r.name||'';S.pinUser=true;S.deputy=false;S.role=r.role==='admin'?'owner':r.role;if(r.role==='admin')S.deputy=true;S.views={};applyOrdVis();enter()}
 function showLoginOld(msg){
   const pins=S.roles.filter(r=>r.pinHash);
   const sel=h('select',{id:'lg-name','aria-label':'الاسم'},pins.map(r=>h('option',{value:r.id},r.name||r.id)));
@@ -1945,7 +1946,7 @@ function enter(){
   const all=ui?['home',...tabs]:tabs;
   if(!all.includes(S.tab)){S.views={};showTab(ui?'home':(tabs.find(k=>k!=='track')||tabs[0]))}else showTab(S.tab);
 }
-function sub(name){try{return db.collection(name).onSnapshot(s=>{S[name]=s.docs.map(d=>({id:d.id,...d.data()}));(S._ld=S._ld||{})[name]=true;if(name==='assets'){S.costs=S[name].filter(x=>x.costsheet);S[name]=S[name].filter(x=>!x.costsheet)}if(name==='moves')S.moves.sort((a,b)=>b.ts-a.ts);render();if(name==='roles')resolveRole()},()=>{S[name]=[]})}catch(e){}}
+function sub(name){try{return db.collection(name).onSnapshot(s=>{S[name]=s.docs.map(d=>({id:d.id,...d.data()}));(S._ld=S._ld||{})[name]=true;if(name==='orders'){S._ordAll=S[name];applyOrdVis()}if(name==='assets'){S.costs=S[name].filter(x=>x.costsheet);S[name]=S[name].filter(x=>!x.costsheet)}if(name==='moves')S.moves.sort((a,b)=>b.ts-a.ts);render();if(name==='roles')resolveRole()},()=>{S[name]=[]})}catch(e){}}
 function resolveRole(){
   if(S.preview)return;
   if(S.role==='owner'&&!S.deputy&&!S.pinUser)return;
