@@ -957,6 +957,7 @@ function viewOrders(){
       window.scrollTo({top:form.getBoundingClientRect().top+window.scrollY-60,behavior:'smooth'})}},'تعبئة النموذج'),h('button',{class:'btn ghost',type:'button',onclick:()=>{pasteTa.value='';pasteMsg.replaceChildren()}},'حذف')),pasteMsg);
   const newBox=h('details',{class:'newbox',id:'o-new'},h('summary',{},'＋ تسجيل طلب جديد (لصق النص أو كتابته)'),pasteBox,form);
   root.append(lastBox,...(canCreate?[newBox]:[]),h('h2',{},'الطلبات'),h('div',{class:'ordbar'},nameQ,dayIn,h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';nameQ.value='';drawList()}},'مسح')),chips,listBox,h('p',{class:'note'},'تُخصم الكمية من اللون عند تحويل الطلب إلى "تم الشحن"، وتُعاد إذا أصبح "مرتجع" أو "ملغي". تسجّل الموظفات الطلبات ويؤكدنها، ويؤكد المجهِّز الشحن والمرتجع.'));
+  if(noNums()){chips.hidden=true;const ob=root.querySelector('.ordbar');if(ob&&ob.children.length>2){ob.children[1].hidden=true;ob.children[2].hidden=true}}
   return{el:root,refresh:()=>{if(S.ordFilter){st.filter=S.ordFilter;S.ordFilter=null}drawAvail();drawList()},init:()=>{drawAvail();drawItems();drawList()}};
 }
 
