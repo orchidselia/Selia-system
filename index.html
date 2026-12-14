@@ -354,7 +354,7 @@ function prepaidCtl(o){
   }
   return kids.length?h('div',{},kids):null;
 }
-function orderText(o){const L=['الاسم: '+(o.customer||''),'الفون: '+(o.phone||''),'العنوان: '+[o.gov,o.addr].filter(Boolean).join(' - '),'','الطلب:'];(o.items||[]).forEach((i,n)=>L.push((n+1)+'- '+i.name+(i.color?' ('+i.color+')':'')+' × '+i.qty+' = '+egp(i.price*i.qty)));L.push('','الشحن: '+egp(o.shipping||0),'الإجمالي: '+egp(orderTotal(o)+(o.shipping||0)),'ملاحظات: '+(o.note||'—'),'',o.exchange?'🔁 استبدال طرد مقابل طرد، المطلوب عند الاستلام الشحن فقط: '+egp(o.shipping||0)+(o.exRet?'، وتستلمي من العميلة: '+o.exRet:'')+'.':o.prepaid?'✅ الأوردر مدفوع بالكامل، لا يوجد مبلغ مطلوب عند الاستلام. التوصيل من يومين إلى ٥ أيام.':'الدفع عند الاستلام، والمعاينة قبل الاستلام، والتوصيل من يومين إلى ٥ أيام.');return L.join('\n')}
+function orderText(o){const L=['الاسم: '+(o.customer||''),'الفون: '+(o.phone||''),'العنوان: '+[o.gov,o.addr].filter(Boolean).join(' - '),'','الطلب:'];(o.items||[]).forEach((i,n)=>L.push((n+1)+'- '+i.name+(i.color?' ('+i.color+')':'')+' × '+i.qty+' = '+egp(i.price*i.qty)));L.push('','الشحن: '+egp(o.shipping||0),'الإجمالي: '+egp(orderTotal(o)+(o.shipping||0)),'ملاحظات: '+(o.note||'—'),'',o.exchange?'⛔ استبدال طرد مقابل طرد'+(o.exRet?'\n⛔ مرتجع: '+o.exRet:'')+'\nالتحصيل: الشحن فقط '+egp(o.shipping||0):o.prepaid?'✅ الأوردر مدفوع بالكامل، لا يوجد مبلغ مطلوب عند الاستلام. التوصيل من يومين إلى ٥ أيام.':'الدفع عند الاستلام، والمعاينة قبل الاستلام، والتوصيل من يومين إلى ٥ أيام.');return L.join('\n')}
 async function copyText(t,ta){try{await navigator.clipboard.writeText(t);toast('تم النسخ');return}catch(e){}if(ta){ta.focus();ta.select();try{document.execCommand('copy');toast('تم النسخ');return}catch(x){}}toast('حدّدي النص وانسخيه يدويًا')}
 const ARMED={};
 function confirmBtn(label,fn,cls='btn small danger',key){
@@ -886,7 +886,7 @@ function viewOrders(){
           kv('العنوان',[o.gov,o.addr].filter(Boolean).join(' - ')||'—'),
           kv('الطلب',h('div',{},(o.items||[]).map(i=>h('div',{},i.name+(i.color?' '+i.color:'')+' × '+fmt(i.qty)+'  =  '+egp(i.price*i.qty))))),
           kv('الإجمالي',h('span',{},h('strong',{},egp(orderTotal(o)+(o.shipping||0))),h('span',{class:'muted',style:'font-weight:400'},'  ·  شامل شحن '+egp(o.shipping||0)),S.role==='owner'?h('span',{class:'muted',style:'font-weight:400'},'  ·  ربح الطلب '+egp(orderProfit(o))):null)),
-          o.exchange?kv('الدفع',h('span',{},h('strong',{},'🔁 استبدال، طرد مقابل طرد. حصّلي الشحن بس: '+egp(o.shipping||0)),h('span',{class:'muted',style:'font-weight:400'},o.exRet?'  ·  استلمي منها: '+o.exRet:''))):o.prepaid?kv('الدفع',h('span',{},h('strong',{},'مدفوع مسبقًا، لا تحصّلي أي مبلغ'),h('span',{class:'muted',style:'font-weight:400'},'  ·  استلمه: '+(PAYTO[o.paidTo]||'—')+(S.role==='owner'?'  ·  '+egp(prepaidAmt(o)):'')+(o.prepaidIn?'  ·  ✅ دخل السيولة':'')))):null,
+          o.exchange?h('div',{},kv('🔁 استبدال',h('strong',{style:'color:#d11a2a;font-size:1.05rem'},'⛔ مرتجع: '+(o.exRet||'القطعة القديمة')+'  (طرد مقابل طرد)')),kv('التحصيل',h('strong',{},'الشحن فقط: '+egp(o.shipping||0)))):o.prepaid?kv('الدفع',h('span',{},h('strong',{},'مدفوع مسبقًا، لا تحصّلي أي مبلغ'),h('span',{class:'muted',style:'font-weight:400'},'  ·  استلمه: '+(PAYTO[o.paidTo]||'—')+(S.role==='owner'?'  ·  '+egp(prepaidAmt(o)):'')+(o.prepaidIn?'  ·  ✅ دخل السيولة':'')))):null,
           o.note?kv('ملاحظات',o.note):null),
         prepaidCtl(o),
         h('div',{class:'muted',style:'font-size:.82rem'},new Date(o.ts).toLocaleTimeString('ar-EG',{timeStyle:'short'})+(o.by?' · سجّله '+o.by:'')),
