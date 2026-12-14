@@ -1957,7 +1957,7 @@ function endPreview(){
 }
 /* ---------- إشعارات الموبايل (ntfy) ---------- */
 const ntfyTopic=()=>{const f=(S.flags||[]).find(x=>x.id==='ntfyTopic');return f&&f.topic?f.topic:''};
-function ntfy(title,msg){const t=ntfyTopic();if(!t||S.preview)return;try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title,message:msg||title,priority:4,tags:['bell']})}).catch(()=>{})}catch(e){}}
+function ntfy(title,msg){const t=ntfyTopic();if(!t||S.preview)return;try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title,message:msg||title,priority:4,tags:['bell'],click:'https://orchidselia.github.io/Selia-system/',icon:'https://orchidselia.github.io/Selia-system/icon-192.png'})}).catch(()=>{})}catch(e){}}
 /* ---------- قفل اليوم ---------- */
 const dayLockUp=()=>{const f=(S.flags||[]).find(x=>x.id==='dayLock');return f&&f.upTo?f.upTo:''};
 const isOwnerFull=()=>S.role==='owner'&&!S.deputy;
