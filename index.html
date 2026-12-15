@@ -1715,7 +1715,18 @@ function viewReturns(){
     const a=S.orders.filter(o=>norm(o.customer).includes(n)||String(o.phone||'').includes(n)).sort((x,y)=>y.ts-x.ts).slice(0,30);
     if(!a.length){box.replaceChildren(empty('لا يوجد طلب بهذا الاسم أو الرقم.'));return}
     box.replaceChildren(...a.map(card))}
-  const drawRecent=()=>{const a=S.orders.filter(o=>o.status==='returned'||o.partialRet).sort((x,y)=>(y.returnedAt||y.partialAt||0)-(x.returnedAt||x.partialAt||0)).slice(0,20);recent.replaceChildren(h('h2',{},'آخر المرتجعات'),a.length?h('div',{},a.map(o=>h('div',{class:'order'},h('header',{},h('span',{},o.customer),h('span',{class:'pill '+(o.status==='returned'?'bad':'orange')},o.status==='returned'?'مرتجع كلي':'مرتجع جزئي')),h('div',{class:'muted'},o.status==='returned'?(o.retShip==='refused'?'رفضت دفع الشحن':o.retShip==='unreach'?'لم يُستدل على العميلة':o.retShip==='paid'?'دفعت الشحن':''):(o.items||[]).filter(i=>i.retQty).map(i=>i.name+' '+(i.color||'')+' × '+fmt(i.retQty)).join('، ')),undoBtn(o)))):empty('لا توجد مرتجعات.'))};
+  const rDay=h('input',{id:'ret-day',type:'date','aria-label':'يوم المرتجعات'});rDay.addEventListener('input',()=>drawRecent());
+  const dKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const dLabel=k=>{const t=dKey(Date.now()),y=dKey(Date.now()-864e5);const nm=k===t?'اليوم':k===y?'امبارح':'';return (nm?nm+' · ':'')+new Date(k+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})};
+  const drawRecent=()=>{
+    const tsOf=o=>o.returnedAt||o.partialAt||o.ts||0;
+    let a=S.orders.filter(o=>o.status==='returned'||o.partialRet).sort((x,y)=>tsOf(y)-tsOf(x));
+    if(rDay.value)a=a.filter(o=>dKey(tsOf(o))===rDay.value);else a=a.slice(0,150);
+    const card=o=>h('div',{class:'order'},h('header',{},h('span',{},o.customer),h('span',{class:'pill '+(o.status==='returned'?'bad':'orange')},o.status==='returned'?'مرتجع كلي':'مرتجع جزئي')),h('div',{class:'muted'},o.status==='returned'?(o.retShip==='refused'?'رفضت دفع الشحن':o.retShip==='unreach'?'لم يُستدل على العميلة':o.retShip==='paid'?'دفعت الشحن':''):(o.items||[]).filter(i=>i.retQty).map(i=>i.name+' '+(i.color||'')+' × '+fmt(i.retQty)).join('، ')),undoBtn(o));
+    const groups={};a.forEach(o=>{(groups[dKey(tsOf(o))]=groups[dKey(tsOf(o))]||[]).push(o)});
+    const keys=Object.keys(groups).sort().reverse();
+    recent.replaceChildren(h('h2',{},'المرتجعات يوم بيوم'),h('div',{class:'row'},h('label',{},'اختاري يوم',rDay),rDay.value?h('button',{class:'btn small ghost',type:'button',onclick:()=>{rDay.value='';drawRecent()}},'عرض كل الأيام'):null),
+      keys.length?h('div',{},keys.map(k=>h('div',{},h('h3',{style:'margin:16px 0 6px'},dLabel(k)+' ('+fmt(groups[k].length)+')'),...groups[k].map(card)))):empty('لا توجد مرتجعات.'))};
   q.addEventListener('input',()=>{st.id='';draw()});
   const wBox=h('div'),wp=h('input',{id:'wf-phone',type:'tel',inputmode:'tel','aria-label':'الرقم'}),wn=h('input',{id:'wf-name','aria-label':'الاسم'}),wr=h('input',{id:'wf-reason',placeholder:'مثال: رفضت دفع الشحن','aria-label':'السبب'});
   const drawW=()=>{const m=badPhones(),ks=Object.keys(m);
