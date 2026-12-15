@@ -278,8 +278,9 @@ const ALLOW={owner:Object.keys(STATUS),orders:['new','pending','confirmed','ship
 const GOVS=['القاهرة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية','البحيرة','المنوفية','الغربية','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 /* أسعار الشحن حسب المحافظة */
 const SHIP_RATES={cairo:70,outer:75,gov:80,upper:100};
-const SHIP_ZONE={'القاهرة':'cairo','الجيزة':'outer','القليوبية':'outer','الفيوم':'upper','بني سويف':'upper','المنيا':'upper','أسيوط':'upper','سوهاج':'upper','قنا':'upper','الأقصر':'upper','أسوان':'upper','البحر الأحمر':'upper','الوادي الجديد':'upper'};
-const shipFor=g=>SHIP_RATES[SHIP_ZONE[g]||'gov'];
+const SHIP_ZONE={'القاهرة':'cairo','الجيزة':'outer','الفيوم':'upper','بني سويف':'upper','المنيا':'upper','أسيوط':'upper','سوهاج':'upper','قنا':'upper','الأقصر':'upper','أسوان':'upper','البحر الأحمر':'upper','الوادي الجديد':'upper'};
+const SHIP_SPECIAL={'مطروح':120,'البحر الأحمر':160,'الوادي الجديد':170};
+const shipFor=(g,a)=>SHIP_SPECIAL[g]||(g==='القليوبية'&&/شبرا\s*(ال)?خيم/.test(String(a||'')))?SHIP_RATES.cairo:SHIP_RATES[SHIP_ZONE[g]||'gov'];
 const KINDS={fixed:'ثابت شهري',ads:'إعلانات',other:'أخرى'};
 const LOW=3;
 const TICON={Abaya:'👗',Esdal:'🧕',Shawl:'🧣',Winter:'❄️','':'🏷️'};
@@ -847,8 +848,10 @@ function viewOrders(){
   const ndate=h('input',{type:'date',id:'o-ndate',max:dkO(Date.now())}),ndateLbl=h('label',{style:'min-width:170px'},'📅 تاريخ الأوردر (فاضي = النهاردة)',ndate);
   const newTs=()=>{const v=ndate.value;if(!v||v===dkO(Date.now()))return Date.now();const day=S.orders.filter(o=>dkO(o.ts)===v);if(day.length)return Math.max(...day.map(o=>o.ts))+1000;const d=new Date(v+'T12:00:00');return isNaN(d)?Date.now():d.getTime()};
   const odateIn=h('input',{type:'date',id:'o-edate'}),odateLbl=h('label',{hidden:true,style:'min-width:160px'},'📅 تاريخ الأوردر',odateIn);
-  f.ship.addEventListener('input',()=>{f.ship.dataset.touched='1'});f.gov.addEventListener('change',()=>{if(st.editId)return;if(f.ship.dataset.touched&&Number(f.ship.value)!==shipFor(f._lastGov||'القاهرة'))return;f.ship.value=shipFor(f.gov.value);delete f.ship.dataset.touched;f._lastGov=f.gov.value});
-  const resetForm=()=>{delete f.ship.dataset.touched;f._lastGov='القاهرة';ndate.value='';ndateLbl.hidden=false;odateLbl.hidden=true;st.editId=null;st.items=[];f.customer.value='';f.phone.value='';warnBox.replaceChildren();f.note.value='';f.addr.value='';f.ship.value=70;payMode.value='';payAmt.value='';payBox.querySelectorAll('label')[1].hidden=true;payBox.querySelectorAll('label')[2].hidden=true;formTitle.textContent='طلب جديد';cancelEdit.hidden=true;drawItems()};
+  f.ship.addEventListener('input',()=>{f.ship.dataset.touched='1'});
+  const autoShip=()=>{if(st.editId)return;const prev=shipFor(f._lastGov||'القاهرة',f._lastAddr||'');if(f.ship.dataset.touched&&Number(f.ship.value)!==prev)return;f.ship.value=shipFor(f.gov.value,f.addr.value);delete f.ship.dataset.touched;f._lastGov=f.gov.value;f._lastAddr=f.addr.value};
+  f.gov.addEventListener('change',autoShip);f.addr.addEventListener('input',()=>{if(f.gov.value==='القليوبية')autoShip()});
+  const resetForm=()=>{delete f.ship.dataset.touched;f._lastGov='القاهرة';f._lastAddr='';ndate.value='';ndateLbl.hidden=false;odateLbl.hidden=true;st.editId=null;st.items=[];f.customer.value='';f.phone.value='';warnBox.replaceChildren();f.note.value='';f.addr.value='';f.ship.value=70;payMode.value='';payAmt.value='';payBox.querySelectorAll('label')[1].hidden=true;payBox.querySelectorAll('label')[2].hidden=true;formTitle.textContent='طلب جديد';cancelEdit.hidden=true;drawItems()};
   const cancelEdit=h('button',{class:'btn ghost',type:'button',hidden:true,onclick:()=>{resetForm();toast('أُلغي التعديل')}},'إلغاء التعديل');
   function startEdit(o){
     newBox.open=true;ndateLbl.hidden=true;st.editId=o.id;st.old=false;odateIn.value=dkO(o.ts);odateLbl.hidden=!(S.role==='owner'&&!S.deputy);f.customer.value=o.customer||'';f.phone.value=o.phone||'';f.gov.value=o.gov||f.gov.value;f.ship.value=o.shipping||0;f.note.value=o.note||'';f.addr.value=o.addr||'';payMode.value=o.exchange?'exch':o.prepaid?'pre':'';exRet.value=o.exRet||'';payTo.value=o.paidTo||'owner';payAmt.value=o.prepaidAmt||'';payMode.dispatchEvent(new Event('change'));st.items=(o.items||[]).map(i=>({...i}));
