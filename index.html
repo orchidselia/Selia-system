@@ -701,6 +701,20 @@ function viewOverview(){
 }
 
 /* ---------- Inventory ---------- */
+/* ---------- تحت التصنيع (للبنات) ---------- */
+const makingItems=()=>{const f=(S.flags||[]).find(x=>x.id==='making');return Array.isArray(f&&f.items)?f.items:[]};
+function makingBlock(edit){
+  const box=h('div',{style:'margin-top:12px'});let open=false;
+  const nm=h('input',{id:'mk-name',placeholder:'اسم الموديل','aria-label':'اسم الموديل'}),eta=h('input',{id:'mk-eta',placeholder:'مثال: الخميس','aria-label':'متوقع'});
+  const save=async arr=>{try{await db.doc('flags/making').set({phone:'',ignore:true,items:arr,ts:Date.now()})}catch(e){toast('تعذّر الحفظ')}};
+  function draw(){
+    const a=makingItems();
+    if(!a.length&&!edit){box.replaceChildren();return}
+    const btn=h('button',{type:'button',class:'btn small',style:'background:#c0392b;color:#fff;border-color:#c0392b;border-radius:999px;padding:8px 16px',onclick:()=>{open=!open;draw()}},'🔴 تحت التصنيع ('+fmt(a.length)+')');
+    const list=(open||edit)?h('div',{class:'card',style:'margin-top:8px;border-color:#c0392b'},a.length?a.map((x,i)=>h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-top:6px'},h('span',{},h('strong',{},x.name),x.eta?h('span',{class:'muted'},'  ·  متوقع: '+x.eta):null),edit?h('button',{class:'btn small ghost',type:'button','aria-label':'شيل',onclick:()=>save(a.filter((_,k)=>k!==i))},'✕'):null)):h('p',{class:'muted',style:'margin:0'},'مفيش موديلات تحت التصنيع دلوقتي.'),
+      edit?h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:2;min-width:140px'},'موديل',nm),h('label',{style:'flex:1;min-width:120px'},'متوقع (اختياري)',eta),h('button',{class:'btn small',type:'button',onclick:()=>{const n=nm.value.trim();if(!n){toast('اكتبي اسم الموديل');return}save(a.concat([{name:n,eta:eta.value.trim()}]));nm.value='';eta.value=''}},'➕ ضيفي')):null):null;
+    box.replaceChildren(btn,...(list?[list]:[]))}
+  draw();return{el:box,redraw:draw}}
 function viewStock(){
   const root=h('div'),st={q:'',type:'all',av:false},listBox=h('div'),cats=h('div',{class:'chips'});
   const search=h('input',{type:'search',placeholder:'ابحثي باسم الموديل','aria-label':'بحث'});search.addEventListener('input',()=>{st.q=search.value.trim().toLowerCase();draw()});
@@ -710,8 +724,9 @@ function viewStock(){
     const t=S.products.filter(p=>p.status!=='D'&&(st.type==='all'||p.type===st.type)&&hit(p,st.q)&&(!st.av||p.qty>0)).sort((x,y)=>(sOf(x)==='out')-(sOf(y)==='out')||x.name.localeCompare(y.name,'ar'));
     listBox.replaceChildren(t.length?h('div',{class:'tiles models'},t.map(p=>h('div',{class:'tile model','data-s':sOf(p)},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('strong',{},p.name),h('span',{class:'pill '+(sOf(p)==='out'?'bad':sOf(p)==='low'?'warn':'good')},sOf(p)==='out'?'✗ ناقص':sOf(p)==='low'?'على وشك النفاذ':'✓ متاح')),(p.price>0?h('div',{class:'mprice'},h('span',{},'💰 السعر: '+fmt(p.price)+' ج')):null),chipsFor(p)))):empty('لا توجد موديلات مطابقة.'));
   }
-  root.append(h('div',{class:'row',style:'margin-top:14px'},h('label',{style:'flex:1;min-width:200px'},'بحث',search)),cats,listBox,h('p',{class:'muted',style:'font-size:.85rem'},'الأخضر متاح، والأصفر على وشك النفاذ، والأحمر ناقص.'));
-  return{el:root,refresh:()=>{drawCats();draw()},init:()=>{drawCats();draw()}};
+  const mk=makingBlock(false);
+  root.append(mk.el,h('div',{class:'row',style:'margin-top:14px'},h('label',{style:'flex:1;min-width:200px'},'بحث',search)),cats,listBox,h('p',{class:'muted',style:'font-size:.85rem'},'الأخضر متاح، والأصفر على وشك النفاذ، والأحمر ناقص.'));
+  return{el:root,refresh:()=>{mk.redraw();drawCats();draw()},init:()=>{mk.redraw();drawCats();draw()}};
 }
 function viewInventory(){
   const root=h('div');const st={q:'',type:'all',low:false,sel:null,adding:false,av:true,view:'tiles'};
@@ -807,8 +822,9 @@ function viewInventory(){
         h('td',{},h('button',{class:'btn small ghost',type:'button',onclick:()=>{st.sel=p.id;st.adding=false;drawPanel();window.scrollTo({top:0,behavior:'smooth'})}},'تعديل'))))))),
       h('p',{class:'muted',style:'font-size:.82rem'},'عدد الموديلات: '+fmt(a.length)));
   }
-  root.append(top,panel,listBox);drawChips();
-  return{el:root,refresh:()=>{drawChips();drawList();if(st.sel||st.adding)drawPanel()},init:drawList};
+  const mk=makingBlock(S.role==='owner');
+  root.append(mk.el,top,panel,listBox);drawChips();
+  return{el:root,refresh:()=>{mk.redraw();drawChips();drawList();if(st.sel||st.adding)drawPanel()},init:drawList};
 }
 
 /* ---------- Orders (+ availability for the girls) ---------- */
