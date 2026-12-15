@@ -280,7 +280,7 @@ const GOVS=['القاهرة','الجيزة','الإسكندرية','القليو
 const SHIP_RATES={cairo:70,outer:75,gov:80,upper:100};
 const SHIP_ZONE={'القاهرة':'cairo','الجيزة':'outer','الفيوم':'upper','بني سويف':'upper','المنيا':'upper','أسيوط':'upper','سوهاج':'upper','قنا':'upper','الأقصر':'upper','أسوان':'upper','البحر الأحمر':'upper','الوادي الجديد':'upper'};
 const SHIP_SPECIAL={'مطروح':120,'البحر الأحمر':160,'الوادي الجديد':170};
-const shipFor=(g,a)=>SHIP_SPECIAL[g]||(g==='القليوبية'&&/شبرا\s*(ال)?خيم/.test(String(a||'')))?SHIP_RATES.cairo:SHIP_RATES[SHIP_ZONE[g]||'gov'];
+const shipFor=(g,a)=>SHIP_SPECIAL[g]||((g==='القليوبية'&&/شبرا\s*(ال)?خيم/.test(String(a||'')))?SHIP_RATES.cairo:SHIP_RATES[SHIP_ZONE[g]||'gov']);
 const KINDS={fixed:'ثابت شهري',ads:'إعلانات',other:'أخرى'};
 const LOW=3;
 const TICON={Abaya:'👗',Esdal:'🧕',Shawl:'🧣',Winter:'❄️','':'🏷️'};
