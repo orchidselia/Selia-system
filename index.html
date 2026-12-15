@@ -735,7 +735,7 @@ function viewInventory(){
         h('label',{style:'flex:2;min-width:180px'},'الاسم',f.name),h('label',{},'النوع',f.type),h('div',{style:'flex-basis:100%'},h('strong',{style:'font-size:.9rem'},'الألوان والعدد'),rowsBox,h('button',{class:'btn small ghost',type:'button',style:'margin-top:6px',onclick:addRow},'➕ لون')),canMoney()?h('label',{},'سعر البيع',f.price):null,canMoney()?h('label',{},'التكلفة',f.cost):null,
         h('button',{class:'btn',type:'button',onclick:async()=>{
           const name=f.name.value.trim();if(!name){toast('اكتبي اسم الموديل');return}
-          if(S.products.some(x=>x.status!=='D'&&norm(x.name)===norm(name))){toast('الموديل ده موجود بالفعل، افتحيه من القايمة وعدّلي عليه');return}
+          if(S.products.some(x=>x.status!=='D'&&norm(x.name)===norm(name)&&(x.type||'')===(f.type.value||''))){toast('الموديل ده موجود بالفعل بنفس النوع، افتحيه من القايمة وعدّلي عليه');return}
           const cm=new Map();rows.forEach(r=>{const n=r.ni.value.trim();if(!n)return;cm.set(n,(cm.get(n)||0)+(Number(r.qi.value)||0))});
           const cols=[...cm.entries()];
           if(canMoney()&&!(Number(f.cost.value)>0)){toast('اكتبي التكلفة الأول، من غيرها رأس المال بيتحسب غلط');f.cost.focus();return}
@@ -761,19 +761,26 @@ function viewInventory(){
   function editCard(p){
     const nm=h('input',{id:'ed-name'}),ty=h('select',{id:'ed-type'},Object.entries(TYPES).map(([k,v])=>h('option',{value:k},v)));nm.value=p.name;ty.value=p.type;
     const rows=[],box=h('div',{style:'width:100%'});
-    const addRow=(n,q,isNew)=>{const ni=h('input',{placeholder:'اللون','aria-label':'اللون',style:'flex:2;min-width:120px'});ni.value=n;const r={ni,q,dead:false};
+    const addRow=(n,q,isNew)=>{const ni=h('input',{placeholder:'اللون','aria-label':'اللون',style:'flex:2;min-width:120px'});ni.value=n;const r={ni,q,dead:false,old:isNew?null:n};
       r.el=h('div',{class:'row',style:'margin-top:6px;align-items:center'},ni,h('span',{class:'pill',style:'min-width:60px;text-align:center'},fmt(q)+' قطعة'),h('button',{class:'btn small ghost',type:'button','aria-label':'حذف اللون',onclick:()=>{if(r.q>0){toast('اللون ده عليه '+fmt(r.q)+' قطعة. صفّري الكمية الأول من «زيادة أو نقص»');return}r.dead=true;r.el.hidden=true}},'✕'));rows.push(r);box.append(r.el)};
     colorsOf(p).forEach(a=>addRow(a[0],a[1]));
+    let ordOk=false;
     return h('div',{class:'card',style:'margin-top:10px;border-color:var(--gold)'},h('strong',{},'تعديل الموديل'),
       h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:2;min-width:180px'},'الاسم',nm),h('label',{},'النوع',ty),h('div',{style:'flex-basis:100%'},h('strong',{style:'font-size:.9rem'},'الألوان (غيّري الاسم أو ضيفي لون جديد)'),box,h('button',{class:'btn small ghost',type:'button',style:'margin-top:6px',onclick:()=>addRow('',0)},'➕ لون جديد')),
         h('button',{class:'btn',type:'button',onclick:async()=>{
           const name=nm.value.trim();if(!name){toast('اكتبي اسم الموديل');return}
-          if(S.products.some(x=>x.id!==p.id&&x.status!=='D'&&norm(x.name)===norm(name))){toast('فيه موديل تاني بنفس الاسم');return}
+          if(S.products.some(x=>x.id!==p.id&&x.status!=='D'&&norm(x.name)===norm(name)&&(x.type||'')===(ty.value||''))){toast('فيه موديل تاني بنفس الاسم والنوع');return}
           const live=rows.filter(r=>!r.dead);const seen=new Set();const cols=[];
           for(const r of live){const n=r.ni.value.trim();if(!n){if(r.q>0){toast('فيه لون عليه قطع من غير اسم');return}continue}if(seen.has(n)){toast('اللون «'+n+'» مكرر');return}seen.add(n);cols.push([n,r.q])}
           if(!cols.length)cols.push(['موديل واحد',0]);
-          try{await db.doc('products/'+p.id).update({name,type:ty.value,colors:cols,qty:cols.reduce((x,a)=>x+a[1],0),variants:cols.length,out:cols.filter(a=>a[1]===0).length});logInv('📦 عدّل بيانات الموديل '+p.name+' (الاسم/الألوان)');toast('تم الحفظ')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}},'حفظ التعديل')),
-      h('p',{class:'muted',style:'margin:8px 0 0;font-size:.85rem'},'تغيير اسم لون: الأوردرات القديمة بتفضل مكتوب فيها الاسم القديم.'),
+          /* تعديل الأوردرات القديمة: الاسم واللون */
+          const ren={};live.forEach(r=>{const n=r.ni.value.trim();if(r.old!=null&&n&&n!==r.old)ren[r.old]=n});
+          const nameCh=name!==p.name;let affected=[];
+          if(nameCh||Object.keys(ren).length)affected=(S._ordAll||S.orders).filter(o=>(o.items||[]).some(i=>i.pid===p.id&&((nameCh&&i.name!==name)||ren[i.color]!=null)));
+          if(affected.length&&!ordOk){ordOk=true;toast('هيتعدّل كمان '+fmt(affected.length)+' أوردر قديم بالاسم/اللون الجديد. اضغطي «حفظ التعديل» تاني للتأكيد');return}
+          try{if(affected.length){for(const o of affected){const items=o.items.map(i=>i.pid===p.id?{...i,name:nameCh?name:i.name,color:ren[i.color]!=null?ren[i.color]:i.color}:i);await db.doc('orders/'+o.id).update({items})}}ordOk=false;
+          await db.doc('products/'+p.id).update({name,type:ty.value,colors:cols,qty:cols.reduce((x,a)=>x+a[1],0),variants:cols.length,out:cols.filter(a=>a[1]===0).length});logInv('📦 عدّل بيانات الموديل '+p.name+' (الاسم/الألوان)');toast('تم الحفظ')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}},'حفظ التعديل')),
+      h('p',{class:'muted',style:'margin:8px 0 0;font-size:.85rem'},'تغيير اسم الموديل أو لون: بيتعدّل كمان في الأوردرات القديمة (هيسألك قبلها وهيقولك العدد).'),
       h('div',{style:'margin-top:10px'},confirmBtn('🗑️ حذف الموديل',async()=>{
         if(p.qty>0){toast('الموديل عليه '+fmt(p.qty)+' قطعة. صفّريهم الأول');return}
         const used=S.orders.some(o=>(o.items||[]).some(i=>i.pid===p.id));
