@@ -704,16 +704,23 @@ function viewOverview(){
 /* ---------- تحت التصنيع (للبنات) ---------- */
 const makingItems=()=>{const f=(S.flags||[]).find(x=>x.id==='making');return Array.isArray(f&&f.items)?f.items:[]};
 function makingBlock(edit){
-  const box=h('div',{style:'margin-top:12px'});let open=false;
+  const box=h('div',{style:'margin-top:12px'});let ov=null;
   const nm=h('input',{id:'mk-name',placeholder:'اسم الموديل','aria-label':'اسم الموديل'}),eta=h('input',{id:'mk-eta',placeholder:'مثال: الخميس','aria-label':'متوقع'});
   const save=async arr=>{try{await db.doc('flags/making').set({phone:'',ignore:true,items:arr,ts:Date.now()})}catch(e){toast('تعذّر الحفظ')}};
+  const close=()=>{if(ov){ov.remove();ov=null}document.removeEventListener('keydown',esc)};
+  const esc=e=>{if(e.key==='Escape')close()};
+  function body(){
+    const a=makingItems();
+    return h('div',{style:'background:var(--card,#fff);color:inherit;border:2px solid #c0392b;border-radius:18px;padding:18px;width:min(92vw,420px);max-height:80vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.35)',onclick:e=>e.stopPropagation()},
+      h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('strong',{style:'font-size:1.1rem'},'🔴 تحت التصنيع'),h('button',{class:'btn small ghost',type:'button','aria-label':'إغلاق',onclick:close},'✕')),
+      a.length?h('div',{style:'margin-top:10px'},a.map((x,i)=>h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-top:8px;padding-bottom:8px;border-bottom:1px solid rgba(128,128,128,.25)'},h('span',{},h('strong',{},x.name),x.eta?h('div',{class:'muted',style:'font-size:.85rem'},'متوقع: '+x.eta):null),edit?h('button',{class:'btn small ghost',type:'button','aria-label':'شيل',onclick:()=>save(a.filter((_,k)=>k!==i))},'🗑️'):null))):h('p',{class:'muted',style:'margin:12px 0 0'},'مفيش موديلات تحت التصنيع دلوقتي.'),
+      edit?h('div',{class:'row',style:'margin-top:12px'},h('label',{style:'flex:2;min-width:140px'},'موديل',nm),h('label',{style:'flex:1;min-width:110px'},'متوقع (اختياري)',eta),h('button',{class:'btn small',type:'button',onclick:()=>{const n=nm.value.trim();if(!n){toast('اكتبي اسم الموديل');return}save(a.concat([{name:n,eta:eta.value.trim()}]));nm.value='';eta.value=''}},'➕ ضيفي')):null)}
+  function show(){close();ov=h('div',{role:'dialog','aria-modal':'true',style:'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px',onclick:close},body());document.body.append(ov);document.addEventListener('keydown',esc)}
   function draw(){
     const a=makingItems();
+    if(ov)ov.replaceChildren(body());
     if(!a.length&&!edit){box.replaceChildren();return}
-    const btn=h('button',{type:'button',class:'btn small',style:'background:#c0392b;color:#fff;border-color:#c0392b;border-radius:999px;padding:8px 16px',onclick:()=>{open=!open;draw()}},'🔴 تحت التصنيع ('+fmt(a.length)+')');
-    const list=(open||edit)?h('div',{class:'card',style:'margin-top:8px;border-color:#c0392b'},a.length?a.map((x,i)=>h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-top:6px'},h('span',{},h('strong',{},x.name),x.eta?h('span',{class:'muted'},'  ·  متوقع: '+x.eta):null),edit?h('button',{class:'btn small ghost',type:'button','aria-label':'شيل',onclick:()=>save(a.filter((_,k)=>k!==i))},'✕'):null)):h('p',{class:'muted',style:'margin:0'},'مفيش موديلات تحت التصنيع دلوقتي.'),
-      edit?h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:2;min-width:140px'},'موديل',nm),h('label',{style:'flex:1;min-width:120px'},'متوقع (اختياري)',eta),h('button',{class:'btn small',type:'button',onclick:()=>{const n=nm.value.trim();if(!n){toast('اكتبي اسم الموديل');return}save(a.concat([{name:n,eta:eta.value.trim()}]));nm.value='';eta.value=''}},'➕ ضيفي')):null):null;
-    box.replaceChildren(btn,...(list?[list]:[]))}
+    box.replaceChildren(h('button',{type:'button',class:'btn small',style:'background:#c0392b;color:#fff;border-color:#c0392b;border-radius:999px;padding:8px 16px',onclick:show},'🔴 تحت التصنيع ('+fmt(a.length)+')'))}
   draw();return{el:box,redraw:draw}}
 function viewStock(){
   const root=h('div'),st={q:'',type:'all',av:false},listBox=h('div'),cats=h('div',{class:'chips'});
