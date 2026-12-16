@@ -969,9 +969,9 @@ function viewOrders(){
   const keysOf=p=>{const ks=new Set();const add=x=>{const t=toks(x);if(t.length)ks.add(t.join(' '))};const nm=p.name.replace(/\([^)]*\)/g,' ');add(nm);(p.name.match(/\(([^)]*)\)/g)||[]).forEach(m=>add(m.slice(1,-1)));if(AR[p.name])add(AR[p.name]);[...ks].forEach(k=>{if(/[اه]$/.test(k)){ks.add(k.slice(0,-1)+'ا');ks.add(k.slice(0,-1)+'ه')}});[...ks].forEach(k=>{if(k.includes('قهوه'))ks.add(k.replace(/قهوه/g,'كافيه'));if(k.includes('كافيه'))ks.add(k.replace(/كافيه/g,'قهوه'))});return[...ks]};
   const hasSeq=(arr,seq)=>{for(let i=0;i+seq.length<=arr.length;i++){if(seq.every((w,j)=>arr[i+j]===w))return i}return-1};
   const STOPW=new Set(['حرير','قطيفه','قطعه','قطعتين','قطع','جنيه','ج','في','ف','و','لون','عدد','مقاس']);
-  function matchLine(line){
+  function matchLine(line,fz){
     let tl=toks(line.replace(/\d+\s*ج(?:نيه)?/g,' ')).filter(w=>!/^\d+$/.test(w));
-    {const V=new Set();S.products.forEach(p=>{if(p.status==='D')return;keysOf(p).forEach(k=>k.split(' ').forEach(w=>V.add(w)));colorsOf(p).forEach(([n])=>toks(n).forEach(w=>V.add(w)))});
+    if(fz){const V=new Set();S.products.forEach(p=>{if(p.status==='D')return;keysOf(p).forEach(k=>k.split(' ').forEach(w=>V.add(w)));colorsOf(p).forEach(([n])=>toks(n).forEach(w=>V.add(w)))});
       const ed=(x,y)=>{if(Math.abs(x.length-y.length)>1)return 9;let i=0;while(i<x.length&&i<y.length&&x[i]===y[i])i++;if(i===x.length||i===y.length)return 1;if(x.length===y.length)return x.slice(i+1)===y.slice(i+1)?1:9;return x.length>y.length?(x.slice(i+1)===y.slice(i)?1:9):(y.slice(i+1)===x.slice(i)?1:9)};
       tl=tl.map(w=>{if(w.length<4||V.has(w)||/^\d+$/.test(w))return w;const c=[...V].filter(v=>v.length>=3&&ed(w,v)===1);return c.length===1?c[0]:w})}
     let cands=[];
@@ -1006,7 +1006,7 @@ function viewOrders(){
       if(!nameDone&&!/01[0-25]\d{8}/.test(line)){out.customer=line.replace(/^\s*(الاسم|اسم العميل[ةه]?)\s*[\/:\-]?\s*/,'').trim();nameDone=true;continue}
       nameDone=true;
       if(/المطلوب/.test(line)&&line.replace(/المطلوب/g,'').trim().length<3)continue;
-      const m=matchLine(line);
+      let m=matchLine(line);if(!m&&line.split(/\s+/).length<=6&&!/شحن|الشحن|معاين|اجمالي|الاجمالي|توصيل|مندوب|شارع|عمار|بجوار|محافظ|مركز|قسم|مدينه|مدينة|ميدان|برج|الدور|شقه|شقة/.test(norm(line)))m=matchLine(line,true);
       if(m){seenItem=true;const pr=line.match(/(\d{2,5})\s*ج/);const qm=/قطعتين/.test(line)?2:((line.match(/(\d+)\s*قطع/)||line.match(/[x×]\s*(\d+)/i)||[])[1]||1);
         if(m.colors.length){const per=m.colors.length>1?Math.max(1,Math.floor(Number(qm)/m.colors.length)):Number(qm);m.colors.forEach(c=>out.items.push({pid:m.p.id,name:m.p.name,color:c,qty:per,price:pr?Number(pr[1]):m.p.price,cost:m.p.cost||0}))}else out.unmatched.push(line);continue}
       if(/اجمالي|الاجمالي|شحن|المعاينه|المعاينة|توصيل|المطلوب/.test(norm(line))||/اجمالي|الاجمالي|شحن|المعاينة|المعاينه|توصيل/.test(line))continue;
