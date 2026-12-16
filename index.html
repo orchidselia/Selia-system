@@ -293,6 +293,7 @@ const MASC=[['حدّدي','حدّد'],['حددي','حدد'],['اكتبي','اك�
 const mascT=t=>{if(!t)return t;let r=t;for(const[a,b]of MASC)if(r.includes(a))r=r.split(a).join(b);return r};
 function toast(t){if(S.role==='office')t=mascT(t);window._lt=t;const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 const monthKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+let _srvOff=0;(async()=>{try{const t0=Date.now(),r=await fetch(location.pathname+'?t='+t0,{method:'HEAD',cache:'no-store'}),d=r.headers.get('date');if(d){const sv=new Date(d).getTime();if(sv)_srvOff=sv-Date.now()}}catch(e){}})();const srvNow=()=>Date.now()+_srvOff;
 const nowMonth=()=>monthKey(Date.now());
 const active=()=>S.products.filter(p=>p.status!=='D');
 const PAYTO={owner:'الإدارة',office:'المكتب'};
@@ -877,7 +878,7 @@ function viewOrders(){
   const dkO=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   const ndate=h('input',{type:'date',id:'o-ndate',max:dkO(Date.now())}),ndateLbl=h('label',{style:'min-width:170px'},'📅 تاريخ الأوردر (فاضي = النهاردة)',ndate);
   const nextNo=ts=>{const k=dkO(ts),l=(S._ordAll||S.orders).filter(o=>dkO(o.ts)===k).sort((x,y)=>x.ts-y.ts);let m=0;l.forEach((o,i)=>{m=Math.max(m,o.no||i+1)});return m+1};
-  const newTs=()=>{const v=ndate.value;if(!v||v===dkO(Date.now()))return Date.now();const day=S.orders.filter(o=>dkO(o.ts)===v);if(day.length)return Math.max(...day.map(o=>o.ts))+1000;const d=new Date(v+'T12:00:00');return isNaN(d)?Date.now():d.getTime()};
+  const newTs=()=>{const v=ndate.value;if(!v||v===dkO(Date.now())){const t=srvNow(),k=dkO(t),m=Math.max(0,...(S._ordAll||S.orders).filter(o=>dkO(o.ts)===k).map(o=>o.ts));return Math.max(t,m+1)}const day=S.orders.filter(o=>dkO(o.ts)===v);if(day.length)return Math.max(...day.map(o=>o.ts))+1000;const d=new Date(v+'T12:00:00');return isNaN(d)?Date.now():d.getTime()};
   const odateIn=h('input',{type:'date',id:'o-edate'}),odateLbl=h('label',{hidden:true,style:'min-width:160px'},'📅 تاريخ الأوردر',odateIn);
   f.ship.addEventListener('input',()=>{f.ship.dataset.touched='1'});
   const autoShip=()=>{if(st.editId)return;const prev=shipFor(f._lastGov||'القاهرة',f._lastAddr||'');if(f.ship.dataset.touched&&Number(f.ship.value)!==prev)return;f.ship.value=shipFor(f.gov.value,f.addr.value);delete f.ship.dataset.touched;f._lastGov=f.gov.value;f._lastAddr=f.addr.value};
