@@ -992,7 +992,7 @@ function viewOrders(){
     if(best)return{p:best.p,colors:best.colors};const one=colorsOf(cands[0].p);return{p:cands[0].p,colors:one.length===1?[one[0][0]]:[]};
   }
   function parseOrder(raw){
-    const text=toEn(raw),lines=text.split(/\n+/).map(x=>x.trim()).filter(Boolean),out={customer:'',phone:'',gov:'',ship:null,items:[],unmatched:[],note:[],addr:[]};let seenItem=false;
+    const text=toEn(raw).replace(/\+?\d[\d \t-]{8,}\d/g,m=>{let d=m.replace(/\D/g,'');if(d.length===12&&d.startsWith('20'))d=d.slice(2);if(d.length===10&&d[0]==='1')d='0'+d;return /^01[0-25]\d{8}$/.test(d)?d:m}),lines=text.split(/\n+/).map(x=>x.trim()).filter(Boolean),out={customer:'',phone:'',gov:'',ship:null,items:[],unmatched:[],note:[],addr:[]};let seenItem=false;
     const pm=text.match(/(01[0-25]\d{8})/);if(pm)out.phone=pm[1];
     const nt=norm(text);for(const [c,g] of Object.entries(CITY))if(nt.includes(norm(c))){out.gov=GOVS.find(x=>norm(x)===norm(g))||'';if(out.gov)break}
     if(!out.gov)for(const g of GOVS)if(nt.includes(norm(g))){out.gov=g;break}
@@ -1006,7 +1006,7 @@ function viewOrders(){
       if(m){seenItem=true;const pr=line.match(/(\d{2,5})\s*ج/);const qm=/قطعتين/.test(line)?2:((line.match(/(\d+)\s*قطع/)||line.match(/[x×]\s*(\d+)/i)||[])[1]||1);
         if(m.colors.length){const per=m.colors.length>1?Math.max(1,Math.floor(Number(qm)/m.colors.length)):Number(qm);m.colors.forEach(c=>out.items.push({pid:m.p.id,name:m.p.name,color:c,qty:per,price:pr?Number(pr[1]):m.p.price,cost:m.p.cost||0}))}else out.unmatched.push(line);continue}
       if(/اجمالي|الاجمالي|شحن|المعاينه|المعاينة|توصيل|المطلوب/.test(norm(line))||/اجمالي|الاجمالي|شحن|المعاينة|المعاينه|توصيل/.test(line))continue;
-      const nl=line.replace(/(01[0-25]\d{8})/g,'').trim();if(nl)(seenItem?out.note:out.addr).push(nl);
+      const nl=line.replace(/(01[0-25]\d{8})/g,'').trim();if(nl)(/^(gz|egypt|مصر|cairo)$/i.test(nl)||GOVS.some(g=>norm(g)===norm(nl))?0:(seenItem?out.note:out.addr).push(nl));
     }
     return out;
   }
