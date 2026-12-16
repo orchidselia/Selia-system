@@ -970,7 +970,10 @@ function viewOrders(){
   const hasSeq=(arr,seq)=>{for(let i=0;i+seq.length<=arr.length;i++){if(seq.every((w,j)=>arr[i+j]===w))return i}return-1};
   const STOPW=new Set(['حرير','قطيفه','قطعه','قطعتين','قطع','جنيه','ج','في','ف','و','لون','عدد','مقاس']);
   function matchLine(line){
-    const tl=toks(line.replace(/\d+\s*ج(?:نيه)?/g,' ')).filter(w=>!/^\d+$/.test(w));
+    let tl=toks(line.replace(/\d+\s*ج(?:نيه)?/g,' ')).filter(w=>!/^\d+$/.test(w));
+    {const V=new Set();S.products.forEach(p=>{if(p.status==='D')return;keysOf(p).forEach(k=>k.split(' ').forEach(w=>V.add(w)));colorsOf(p).forEach(([n])=>toks(n).forEach(w=>V.add(w)))});
+      const ed=(x,y)=>{if(Math.abs(x.length-y.length)>1)return 9;let i=0;while(i<x.length&&i<y.length&&x[i]===y[i])i++;if(i===x.length||i===y.length)return 1;if(x.length===y.length)return x.slice(i+1)===y.slice(i+1)?1:9;return x.length>y.length?(x.slice(i+1)===y.slice(i)?1:9):(y.slice(i+1)===x.slice(i)?1:9)};
+      tl=tl.map(w=>{if(w.length<4||V.has(w)||/^\d+$/.test(w))return w;const c=[...V].filter(v=>v.length>=3&&ed(w,v)===1);return c.length===1?c[0]:w})}
     let cands=[];
     for(const p of S.products){if(p.status==='D')continue;for(const k of keysOf(p)){const seq=k.split(' ');const ix=hasSeq(tl,seq);if(ix>=0)cands.push({p,len:seq.length,rest:tl.filter((w,i)=>i<ix||i>=ix+seq.length)})}}
     if(!cands.length)return null;
