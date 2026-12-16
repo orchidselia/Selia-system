@@ -965,7 +965,7 @@ function viewOrders(){
   const CITY={'منصوره':'الدقهلية','جمصه':'الدقهلية','طلخا':'الدقهلية','شبرا':'القليوبية','بنها':'القليوبية','شبين الكوم':'المنوفية','بولاق':'الجيزة','الهرم':'الجيزة','فيصل':'الجيزة','اكتوبر':'الجيزة','مدينه نصر':'القاهرة','التجمع':'القاهرة','المعادي':'القاهرة','طنطا':'الغربية','المحله':'الغربية','الزقازيق':'الشرقية','دمنهور':'البحيرة','اسيوط':'أسيوط','الاقصر':'الأقصر','اسوان':'أسوان'};
   const SYN={'رمادي':'جراي','قهوه':'كافيه','برتقالي':'اورانج'};
   const cn=t=>{const x=norm(t).replace(/ذ/g,'د');return SYN[x]||x};
-  const toks=t=>norm(toEn(t)).replace(/[()\[\]،,:\/\-+*]/g,' ').split(/\s+/).filter(Boolean);
+  const toks=t=>norm(toEn(t)).replace(/[^\p{L}\p{N}\s]+/gu,' ').split(/\s+/).filter(Boolean);
   const keysOf=p=>{const ks=new Set();const add=x=>{const t=toks(x);if(t.length)ks.add(t.join(' '))};const nm=p.name.replace(/\([^)]*\)/g,' ');add(nm);(p.name.match(/\(([^)]*)\)/g)||[]).forEach(m=>add(m.slice(1,-1)));if(AR[p.name])add(AR[p.name]);[...ks].forEach(k=>{if(/[اه]$/.test(k)){ks.add(k.slice(0,-1)+'ا');ks.add(k.slice(0,-1)+'ه')}});[...ks].forEach(k=>{if(k.includes('قهوه'))ks.add(k.replace(/قهوه/g,'كافيه'));if(k.includes('كافيه'))ks.add(k.replace(/كافيه/g,'قهوه'))});return[...ks]};
   const hasSeq=(arr,seq)=>{for(let i=0;i+seq.length<=arr.length;i++){if(seq.every((w,j)=>arr[i+j]===w))return i}return-1};
   const STOPW=new Set(['حرير','قطيفه','قطعه','قطعتين','قطع','جنيه','ج','في','ف','و','لون','عدد','مقاس']);
@@ -994,8 +994,9 @@ function viewOrders(){
   function parseOrder(raw){
     const text=toEn(raw).replace(/\+?\d[\d \t-]{8,}\d/g,m=>{let d=m.replace(/\D/g,'');if(d.length===12&&d.startsWith('20'))d=d.slice(2);if(d.length===10&&d[0]==='1')d='0'+d;return /^01[0-25]\d{8}$/.test(d)?d:m}),lines=text.split(/\n+/).map(x=>x.trim()).filter(Boolean),out={customer:'',phone:'',gov:'',ship:null,items:[],unmatched:[],note:[],addr:[]};let seenItem=false;
     const pm=text.match(/(01[0-25]\d{8})/);if(pm)out.phone=pm[1];
-    const nt=norm(text);for(const [c,g] of Object.entries(CITY))if(nt.includes(norm(c))){out.gov=GOVS.find(x=>norm(x)===norm(g))||'';if(out.gov)break}
+    const nt=norm(text),wt=' '+nt.replace(/[^\p{L}\p{N}]+/gu,' ')+' ';if(/(^|[^a-z])gz([^a-z]|$)/i.test(text))out.gov='الجيزة';
     if(!out.gov)for(const g of GOVS)if(nt.includes(norm(g))){out.gov=g;break}
+    if(!out.gov)for(const [c,g] of Object.entries(CITY))if(wt.includes(' '+norm(c)+' ')){out.gov=GOVS.find(x=>norm(x)===norm(g))||'';if(out.gov)break}
     const sm=text.match(/شحن\s*[:\/]?\s*(\d+)/)||text.match(/(\d+)\s*ج?\s*شحن/);if(sm&&Number(sm[1])<=400)out.ship=Number(sm[1]);
     let nameDone=false;
     for(const line of lines){
