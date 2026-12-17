@@ -1572,24 +1572,41 @@ async function sheetRows(file){
   if(!sn)throw new Error('مفيش شيت في الملف');
   const rows=[];for(const r of xml(await get(sn)).getElementsByTagName('row')){const row=[];for(const c of r.getElementsByTagName('c')){const ref=c.getAttribute('r')||'',col=[...ref.replace(/\d+/g,'')].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1,t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0],is=c.getElementsByTagName('t')[0];let val=t==='s'&&v?ss[+v.textContent]:t==='inlineStr'&&is?is.textContent:v?v.textContent:'';row[col]=String(val==null?'':val).trim()}rows.push(row)}
   return rows.filter(r=>r.some(c=>c))}
+function pdfAlign(items){
+  /* items: {x,w,y,t} لصفحة واحدة. بيرجع صفوف بنفس عدد الأعمدة، والخلايا الفاضية فاضية */
+  const lines={};for(const it of items){const y=Math.round(it.y/4);(lines[y]||(lines[y]=[])).push(it)}
+  const ys=Object.keys(lines).map(Number).sort((a,b)=>b-a),H=/الاسم|الحاله|الحالة|بوليص|المطلوب|المحصل/;
+  const nk=t=>String(t||'').normalize('NFKC');
+  const hy=ys.find(y=>lines[y].map(c=>nk(c.t)).filter(t=>H.test(t)).length>=2);
+  if(hy==null)return ys.map(y=>lines[y].sort((a,b)=>a.x-b.x).map(c=>c.t));
+  const hb=ys.filter(y=>Math.abs(y-hy)<=4&&lines[y].some(c=>/[\u0600-\u06FF]/.test(c.t)&&!/\d/.test(c.t))&&ys.indexOf(y)<=ys.indexOf(hy)+3&&!lines[y].some(c=>/تسليم|مرتجع|رفض/.test(nk(c.t)))),cx=c=>c.x+(c.w||0)/2;
+  const hitems=hb.flatMap(y=>lines[y]).sort((a,b)=>cx(a)-cx(b)),cols=[];
+  for(const it of hitems){const c=cols[cols.length-1];if(c&&cx(it)-c.c<22){c.its.push(it);c.c=c.its.reduce((a,b)=>a+cx(b),0)/c.its.length}else cols.push({c:cx(it),its:[it]})}
+  const near=it=>{let b=0,d=1e9;cols.forEach((c,k)=>{const e=Math.abs(cx(it)-c.c);if(e<d){d=e;b=k}});return b};
+  const rowOf=its=>{const r=cols.map(()=>[]);its.forEach(it=>r[near(it)].push(it));return r.map(a=>a.sort((p,q)=>q.x-p.x).map(c=>c.t).join(' ').trim())};
+  const head=cols.map(c=>c.its.sort((a,b)=>b.y-a.y).map(x=>x.t).join(' '));
+  const out=[head];
+  for(const y of ys){if(hb.includes(y))continue;if(y>hy)continue;out.push(rowOf(lines[y]))}
+  return out}
 async function pdfRows(file){
   if(!window.pdfjsLib){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('مقدرتش أحمّل قارئ الـPDF. اتأكدي من النت أو ارفعي Excel'));document.head.append(sc)})}
   if(!window.__pdfw){const w=await (await fetch('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js')).text();window.__pdfw=URL.createObjectURL(new Blob([w],{type:'text/javascript'}))}
   pdfjsLib.GlobalWorkerOptions.workerSrc=window.__pdfw;
-  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,rows=[];
-  for(let n=1;n<=doc.numPages;n++){const tc=await(await doc.getPage(n)).getTextContent(),lines={};
-    for(const it of tc.items){if(!it.str||!it.str.trim())continue;const y=Math.round(it.transform[5]/4);(lines[y]||(lines[y]=[])).push({x:it.transform[4],t:it.str.trim()})}
-    Object.keys(lines).map(Number).sort((a,b)=>b-a).forEach(y=>rows.push(lines[y].sort((a,b)=>a.x-b.x).map(c=>c.t)))}
-  return rows.filter(r=>r.length)}
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,rows=[];let head=null;
+  for(let n=1;n<=doc.numPages;n++){const tc=await(await doc.getPage(n)).getTextContent(),its=[];
+    for(const it of tc.items){if(!it.str||!it.str.trim())continue;its.push({x:it.transform[4],w:it.width||0,y:it.transform[5],t:it.str.trim()})}
+    const r=pdfAlign(its);if(!r.length)continue;
+    if(n===1||!head){head=r[0];rows.push(...r)}else{const isHead=x=>x.length===head.length&&x.filter((c,k)=>c===head[k]).length>=Math.max(2,head.length-2);rows.push(...r.filter(x=>!isHead(x)))}}
+  return rows.filter(r=>r.some(c=>String(c||'').trim()))}
 function sheetParse(rows){
-  const nrm=t=>String(t||'').replace(/ﷴ/g,'محمد').replace(/[ً-ْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
+  const nrm=t=>String(t||'').normalize('NFKC').replace(/ﷴ/g,'محمد').replace(/[ً-ْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
   const rx={pol:/بوليص|polisa|awb|شحنه|tracking|كود|barcode/,phone:/تليفون|تلفون|موبايل|هاتف|رقم العميل|phone|mobile/,name:/الاسم|العميل|المستلم|name/,amt:/المبلغ|المطلوب|amount|cod|التحصيل|قيمه|الاجمالي/,coll:/المحصل/,net:/الصافي/,note:/ملاحظ|note/,stat:/الحال|status/};
   const ar=x=>String(x).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
   let hi=-1;for(let i=0;i<Math.min(rows.length,40);i++){const c=rows[i].map(nrm);if(c.some(x=>rx.phone.test(x))||c.some(x=>rx.pol.test(x))||(c.some(x=>rx.name.test(x))&&(c.some(x=>rx.stat.test(x))||c.some(x=>rx.amt.test(x))))){hi=i;break}}
-  const col={};if(hi>=0){const hd=rows[hi].map(nrm);for(const k in rx){const i=hd.findIndex(x=>rx[k].test(x));if(i>=0)col[k]=i}}
+  const col={};if(hi>=0){const hd=rows[hi].map(nrm);for(const k in rx){const i=hd.findIndex(x=>rx[k].test(x)&&!(k==='amt'&&/شحن/.test(x)));if(i>=0)col[k]=i}}
   const PH=/(?:\+?20|0)?(1[0125]\d{8})(?!\d)/;
   const out=[],tips=[];for(const r of rows.slice(hi>=0?hi+1:0)){
-    const cells=r.map(c=>ar(String(c==null?'':c)).trim()),g=k=>col[k]==null?'':String(cells[col[k]]||'');
+    const cells=Array.from(r,c=>ar(String(c==null?'':c)).trim()),g=k=>col[k]==null?'':String(cells[col[k]]||'');
     if(cells.some(c=>/اكرامي/.test(nrm(c)))){const nn=cells.map(c=>Math.abs(Number(String(c).replace(/[^\d.-]/g,''))||0)).filter(x=>x>0);const lb=cells.find(c=>/اكرامي/.test(nrm(c)));if(nn.length)tips.push({label:String(lb).trim(),amt:nn[0]});continue}
     if(cells.some(c=>/الاجمالي|الاجمالى|تحت الحساب/.test(nrm(c))))continue;
     let phone=pnorm(g('phone')),pol=g('pol').replace(/\D/g,''),name=g('name')?nrm(g('name')):'',amt=Number((g('coll')||g('amt')).replace(/[^\d.]/g,''))||0,stat=g('stat'),hasN=col.name!=null,zero=false,loss=null,note=g('note');
@@ -1621,7 +1638,7 @@ function viewRecon(){
     for(const r of up.res.rows){
       let m=r.pol?cand.filter(o=>!used.has(o.id)&&String(o.polisa||'')===r.pol):[],how='بوليصة';
       if(!m.length&&r.phone){m=cand.filter(o=>!used.has(o.id)&&pnorm(o.phone)===r.phone);how='تليفون'}
-      if(!m.length&&r.name){const tk=x=>String(x||'').replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ﷴ/g,'محمد').split(/\s+/).filter(w=>w.length>1&&!/^(مدام|السيده|ست|الحاج|حاجه|استاذ)$/.test(w)),a=tk(r.name);
+      if(!m.length&&r.name){const tk=x=>String(x||'').normalize('NFKC').replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ﷴ/g,'محمد').split(/\s+/).filter(w=>w.length>1&&!/^(مدام|السيده|ست|الحاج|حاجه|استاذ)$/.test(w)),a=tk(r.name);
         const sc=o=>{const bb=tk(o.customer);return a.filter(w=>bb.some(v=>v===w||(w.length>3&&(v.startsWith(w)||w.startsWith(v))))).length};
         m=cand.filter(o=>!used.has(o.id)&&a.length&&sc(o)>=Math.min(2,a.length,tk(o.customer).length));how='اسم'}
       if(!m.length){miss.push(r);continue}
@@ -1636,15 +1653,15 @@ function viewRecon(){
   function upDraw(){
     const all=up.items||[],doIt=all.filter(x=>up.sel.has(x.o.id)),nd=doIt.filter(x=>x.act==='del').length,nr=doIt.filter(x=>x.act==='ret').length;
     const tag={del:'✅ تم التسليم',ret:'↩️ مرتجع (القطع لسه ما رجعتش)',keep:'⏳ لسه معاه',skip:'⏭️ بدون إجراء'};
-    up.box.replaceChildren(
+    up.box.replaceChildren(...[
       h('p',{class:'muted',style:'margin:6px 0'},'في الكشف '+fmt(up.res.rows.length)+' صف. لقيت منهم '+fmt(all.filter(x=>x.how!=='مش في الكشف').length)+' في السيستم'+(up.miss.length?'، و'+fmt(up.miss.length)+' مش موجودين عندنا.':'.')),
       all.length?h('div',{class:'tablewrap'},h('table',{},h('tbody',{},all.map(x=>{const cb=h('input',{type:'checkbox','aria-label':'اختيار '+x.o.customer});cb.checked=up.sel.has(x.o.id);cb.disabled=x.act==='keep'||x.act==='skip';cb.addEventListener('change',()=>{cb.checked?up.sel.add(x.o.id):up.sel.delete(x.o.id);upDraw()});
         return h('tr',{},h('td',{},cb),h('td',{class:'name'},x.o.customer,h('div',{class:'muted'},(x.o.phone||'')+' · لقيته بـ'+x.how+(x.amb?' · ⚠️ أكتر من أوردر محتمل، اتأكدي':'')+(x.diff?' · فرق مبلغ '+egp(x.diff):'')+(x.part?' · ملاحظة الكشف: '+String(x.r.note).trim():''))),h('td',{},tag[x.act]+(x.part?' + ↩️ جزء مرتجع':'')))})))):null,
-      up.miss.length?h('details',{},h('summary',{},'مش لاقياهم في السيستم ('+fmt(up.miss.length)+')'),...up.miss.map(r=>h('div',{class:'muted'},'• '+(r.name||'—')+(()=>{const tk=x=>String(x||'').replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').split(/\s+/).filter(w=>w.length>1&&!/^(مدام|الحاج)$/.test(w)),t=tk(r.name);const f=t.length?S.orders.find(o=>['returned','delivered'].includes(o.status)&&(()=>{const b=tk(o.customer);return t.filter(w=>b.some(v=>v===w||(w.length>3&&(v.startsWith(w)||w.startsWith(v))))).length>=Math.min(t.length,2)})()):null;return f?' ✔️ موجود عندنا بالفعل ('+(f.status==='returned'?'مرتجع':'تم التسليم')+')':''})()+' · '+(r.phone?'0'+r.phone:'')+(r.pol?' · بوليصة '+r.pol:'')+(r.amt?' · '+egp(r.amt):'')))):null,
+      up.miss.length?h('details',{},h('summary',{},'مش لاقياهم في السيستم ('+fmt(up.miss.length)+')'),...up.miss.map(r=>h('div',{class:'muted'},'• '+(r.name||'—')+(()=>{const tk=x=>String(x||'').normalize('NFKC').replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').split(/\s+/).filter(w=>w.length>1&&!/^(مدام|الحاج)$/.test(w)),t=tk(r.name);const f=t.length?S.orders.find(o=>['returned','delivered'].includes(o.status)&&(()=>{const b=tk(o.customer);return t.filter(w=>b.some(v=>v===w||(w.length>3&&(v.startsWith(w)||w.startsWith(v))))).length>=Math.min(t.length,2)})()):null;return f?' ✔️ موجود عندنا بالفعل ('+(f.status==='returned'?'مرتجع':'تم التسليم')+')':''})()+' · '+(r.phone?'0'+r.phone:'')+(r.pol?' · بوليصة '+r.pol:'')+(r.amt?' · '+egp(r.amt):'')))):null,
       ...(up.res.tips||[]).map((t,i)=>{const c=h('input',{type:'checkbox'});c.checked=up.tipOn[i]!==false;c.addEventListener('change',()=>{up.tipOn[i]=c.checked});return h('label',{class:'row',style:'align-items:center;gap:8px;margin-top:6px'},c,h('span',{},'💸 '+t.label+' — '+egp(t.amt)+' → تتسجّل في المصروفات'))}),
       S.role==='owner'&&nd?h('label',{style:'display:block;margin-top:8px'},'💰 المبلغ اللي استلمتيه من المصطفى (اختياري)',upAmt,(()=>{const keep=upFrom.value;upFrom.replaceChildren(h('option',{value:''},'من غير إضافة للسيولة'),...S.cashbox.map(c=>h('option',{value:c.id},'ضيفيه على: '+c.name)));upFrom.value=keep||((S.cashbox.find(c=>/كاش/.test(c.name))||{}).id||'');return h('div',{style:'margin-top:6px'},upFrom)})(),h('div',{class:'muted'},'لو كتبتيه، بيتسجل مع تعليم التسليم مرة واحدة ويتسوّى للأوردرات دي، وبيزيد رصيد المكان اللي تختاريه.')):null,
       h('div',{class:'row',style:'margin-top:8px'},h('button',{class:'btn',type:'button',disabled:!doIt.length,onclick:async()=>{let a=0,b=0;const ok=[];try{for(const x of doIt){if(x.act==='del'){await db.doc('orders/'+x.o.id).update({status:'delivered',deliveredAt:Date.now(),delBy:S.name||ROLES[S.role]||'',retFlag:x.part?Date.now():null,retFlagBy:x.part?(S.name||ROLES[S.role]||''):null,retNote:x.part?String(x.r.note).trim():null,fromSheet:true});a++;ok.push(x.o)}else if(x.act==='ret'){await db.doc('orders/'+x.o.id).update({status:'returned',returnedAt:Date.now(),retShip:x.r.loss==null?null:(x.r.loss>0?'refused':'paid'),retLossAmt:x.r.loss==null?null:x.r.loss,retBy:S.name||ROLES[S.role]||'',stockPending:true,retFlag:null,retFlagBy:null,fromSheet:true});b++}}
-for(const [i,t] of (up.res.tips||[]).entries()){if(up.tipOn[i]===false)continue;await db.collection('expenses').add({date:new Date().toISOString().slice(0,10),title:t.label,kind:'other',amount:t.amt,by:S.name||'',fromSheet:true})}const rec=Number(upAmt.value)||0;if(S.role==='owner'&&rec>0&&ok.length){const exp=ok.reduce((t,o)=>t+orderTotal(o),0);await db.collection('collections').add({ts:Date.now(),amount:rec,note:'تسوية من كشف المصطفى',orders:ok.map(o=>o.id),expected:exp,diff:exp-rec,by:S.name||''});for(const o of ok)await db.doc('orders/'+o.id).update({settled:true,settledAt:Date.now()});const cb1=upFrom.value?S.cashbox.find(c=>c.id===upFrom.value):null;if(cb1)await db.doc('cashbox/'+cb1.id).update({amount:(cb1.amount||0)+rec,ts:Date.now()})}}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}toast('اتعلّم '+fmt(a)+' تم التسليم'+(b?' و'+fmt(b)+' مرتجع للمتابعة':'')+(S.role==='owner'&&Number(upAmt.value)>0&&ok.length?' واتسجّل المبلغ':''));upAmt.value='';up.res=null;up.items=null;up.tipOn=[];fileIn.value='';up.box.replaceChildren()}},'اعتمدي ('+fmt(nd)+' تسليم'+(nr?' + '+fmt(nr)+' مرتجع':'')+')'),h('span',{class:'muted'},'مفيش حاجة بتتغير قبل ما تدوسي اعتمدي.')))}
+for(const [i,t] of (up.res.tips||[]).entries()){if(up.tipOn[i]===false)continue;await db.collection('expenses').add({date:new Date().toISOString().slice(0,10),title:t.label,kind:'other',amount:t.amt,by:S.name||'',fromSheet:true})}const rec=Number(upAmt.value)||0;if(S.role==='owner'&&rec>0&&ok.length){const exp=ok.reduce((t,o)=>t+orderTotal(o),0);await db.collection('collections').add({ts:Date.now(),amount:rec,note:'تسوية من كشف المصطفى',orders:ok.map(o=>o.id),expected:exp,diff:exp-rec,by:S.name||''});for(const o of ok)await db.doc('orders/'+o.id).update({settled:true,settledAt:Date.now()});const cb1=upFrom.value?S.cashbox.find(c=>c.id===upFrom.value):null;if(cb1)await db.doc('cashbox/'+cb1.id).update({amount:(cb1.amount||0)+rec,ts:Date.now()})}}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}toast('اتعلّم '+fmt(a)+' تم التسليم'+(b?' و'+fmt(b)+' مرتجع للمتابعة':'')+(S.role==='owner'&&Number(upAmt.value)>0&&ok.length?' واتسجّل المبلغ':''));upAmt.value='';up.res=null;up.items=null;up.tipOn=[];fileIn.value='';up.box.replaceChildren()}},'اعتمدي ('+fmt(nd)+' تسليم'+(nr?' + '+fmt(nr)+' مرتجع':'')+')'),h('span',{class:'muted'},'مفيش حاجة بتتغير قبل ما تدوسي اعتمدي.'))].filter(Boolean))}
   const upCard=canDel?h('details',{class:'card'},h('summary',{style:'cursor:pointer;font-weight:800'},'📎 رفع كشف المصطفى (Excel) وتعليم الأوردرات أوتوماتيك'),h('p',{class:'muted',style:'margin:6px 0'},'ارفعي الملف وهيتعلّم تم التسليم للأوردرات اللي فيه. بتشوفي النتيجة قبل ما يتغير أي حاجة.'),h('div',{class:'row',style:'align-items:center'},fileIn),up.box):null;
   async function flagRet(o){try{await db.doc('orders/'+o.id).update(o.retFlag?{retFlag:null,retFlagBy:null}:{retFlag:Date.now(),retFlagBy:S.name||ROLES[S.role]||''});toast(o.retFlag?'اتلغى التعليم':'اتعلّم مرتجع، هيظهر لأحمد يسجّله. المخزون والحسابات ما اتغيروش')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}
   function drawDl(){
