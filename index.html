@@ -253,8 +253,8 @@ button.cchip{cursor:pointer}button.cchip:disabled{cursor:default}
 a{color:var(--gold)}
 @keyframes bellin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 .closeday{display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 14px}
-.closebtn{width:150px;height:150px;border-radius:50%;border:4px solid #7a1010;background:radial-gradient(circle at 35% 30%,#e53935,#b3261e 70%);color:#fff;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;box-shadow:0 6px 18px rgba(179,38,30,.45)}
-.closebtn b{font-size:1.35rem;line-height:1.2}.closebtn span{font-size:.8rem;opacity:.9}
+.closebtn{width:92px;height:92px;border-radius:50%;border:4px solid #7a1010;background:radial-gradient(circle at 35% 30%,#e53935,#b3261e 70%);color:#fff;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px;box-shadow:0 4px 12px rgba(179,38,30,.4)}
+.closebtn b{font-size:.95rem;line-height:1.15}.closebtn span{font-size:.62rem;opacity:.9;line-height:1.1}
 .closebtn.armed{background:#7a1010;animation:cpulse 1s infinite}
 @keyframes cpulse{50%{box-shadow:0 0 0 12px rgba(179,38,30,.25)}}
 .closed-badge{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid var(--gold);border-radius:18px;padding:12px 22px;text-align:center}
@@ -1043,9 +1043,15 @@ function viewOrders(){
     const b=h('button',{class:'closebtn',type:'button','aria-label':'قفل اليوم'},h('b',{},'قفل اليوم'),h('span',{},'الأوردرات بعدها لبكرة'));
     b.addEventListener('click',()=>{if(Date.now()<cArm){cArm=0;setC(t);return}cArm=Date.now()+5000;b.classList.add('armed');b.firstChild.textContent='دوس تاني للتأكيد';setTimeout(()=>{if(cArm&&Date.now()>=cArm){cArm=0;drawClose()}},5100)});
     closeBox.replaceChildren(b)};
-  root.append(closeBox,lastBox,...(canCreate?[newBox]:[]),h('h2',{},'الطلبات'),h('div',{class:'ordbar'},nameQ,dayIn,h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';nameQ.value='';drawList()}},'مسح')),chips,listBox,h('p',{class:'note'},'تُخصم الكمية من اللون عند تحويل الطلب إلى "تم الشحن"، وتُعاد إذا أصبح "مرتجع" أو "ملغي". تسجّل الموظفات الطلبات ويؤكدنها، ويؤكد المجهِّز الشحن والمرتجع.'));
+  const needBox=h('div');
+  const drawNeed=()=>{if(!isOwnerFull()){needBox.replaceChildren();return}
+    const m={};(S._ordAll||S.orders).filter(o=>o.status==='pending').forEach(o=>(o.items||[]).forEach(i=>{const rem=(i.qty||0)-(i.retQty||0);if(rem<=0)return;const g=m[i.pid]=m[i.pid]||{pid:i.pid,name:i.name,n:0,cols:{}};g.n+=rem;const c=i.color||'—';g.cols[c]=(g.cols[c]||0)+rem}));
+    const gs=Object.values(m).map(g=>{const p=S.products.find(x=>x.id===g.pid),cl=p?colorsOf(p):[];return{...g,rows:Object.entries(g.cols).map(([c,n])=>{const st=(cl.find(a=>a[0]===c)||[0,0])[1]||0;return{c,n,st,short:Math.max(0,n-st)}}).sort((a,b)=>b.short-a.short||b.n-a.n)}}).sort((a,b)=>b.n-a.n),tot=gs.reduce((t,g)=>t+g.n,0);
+    needBox.replaceChildren(h('details',{class:'card needbox'},h('summary',{style:'cursor:pointer;font-weight:800'},'🧵 المطلوب تصنيعه (قيد التنفيذ): '+fmt(tot)+' قطعة'+(gs.length?' · '+fmt(gs.length)+' موديل':'')),
+      gs.length?h('div',{},...gs.map(g=>h('div',{style:'border-top:1px solid var(--line);padding:8px 0'},h('div',{style:'display:flex;justify-content:space-between;gap:8px;font-weight:800'},h('span',{},g.name),h('span',{},fmt(g.n)+' قطعة')),...g.rows.map(r=>h('div',{class:'muted',style:'display:flex;justify-content:space-between;gap:8px;font-size:.95rem'},h('span',{},r.c+' × '+fmt(r.n)),h('span',{style:r.short?'color:var(--bad);font-weight:700':''},r.short?'ناقص '+fmt(r.short)+' (في المخزن '+fmt(r.st)+')':'المخزن '+fmt(r.st)))))),h('p',{class:'muted',style:'margin:6px 0 0;font-size:.85rem'},'الأحمر هو الناقص فعلًا، يعني المطلوب أكتر من اللي في المخزن.')):h('p',{class:'muted'},'مفيش أوردرات قيد التنفيذ دلوقتي.')))};
+  root.append(closeBox,needBox,lastBox,...(canCreate?[newBox]:[]),h('h2',{},'الطلبات'),h('div',{class:'ordbar'},nameQ,dayIn,h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';nameQ.value='';drawList()}},'مسح')),chips,listBox,h('p',{class:'note'},'تُخصم الكمية من اللون عند تحويل الطلب إلى "تم الشحن"، وتُعاد إذا أصبح "مرتجع" أو "ملغي". تسجّل الموظفات الطلبات ويؤكدنها، ويؤكد المجهِّز الشحن والمرتجع.'));
   if(noNums())chips.hidden=true;
-  return{el:root,refresh:()=>{if(S.ordFilter){st.filter=S.ordFilter;S.ordFilter=null}drawClose();drawAvail();drawList()},init:()=>{drawClose();drawAvail();drawItems();drawList()}};
+  return{el:root,refresh:()=>{if(S.ordFilter){st.filter=S.ordFilter;S.ordFilter=null}drawClose();drawNeed();drawAvail();drawList()},init:()=>{drawClose();drawNeed();drawAvail();drawItems();drawList()}};
 }
 
 /* ---------- Receipts (استلامات) ---------- */
