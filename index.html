@@ -1038,9 +1038,9 @@ function viewOrders(){
 function viewReceipts(){
   const root=h('div');const st={items:[]};
   const supSel=h('select',{id:'r-sup'}),prodQ=h('input',{id:'r-q',type:'search',placeholder:'اكتبي اسم الموديل'}),prodSel=h('select',{id:'r-prod',style:'max-width:100%'}),colSel=h('select',{id:'r-color'}),qty=h('input',{id:'r-qty',type:'number',min:1,value:1,style:'width:90px'}),ucost=h('input',{id:'r-cost',type:'number',min:0,style:'width:110px'}),note=h('input',{id:'r-note'});
-  const itemsBox=h('div'),listBox=h('div');
+  const itemsBox=h('div'),listBox=h('div'),grid=h('div',{style:'margin-top:10px'});let gIn=[];
   const fillProds=()=>{const q=prodQ.value.trim().toLowerCase();const cur=prodSel.value;prodSel.replaceChildren(...S.products.filter(p=>hit(p,q)).map(p=>h('option',{value:p.id},p.name+(AR[p.name]?' ('+AR[p.name]+')':'')+' · '+(TYPES[p.type]||'أخرى'))));if(cur&&[...prodSel.options].some(o=>o.value===cur))prodSel.value=cur;fillColors()};
-  const fillColors=()=>{const p=S.products.find(x=>x.id===prodSel.value);colSel.replaceChildren(...(p?colorsOf(p):[]).map(a=>h('option',{value:a[0]},a[0]+' ('+fmt(a[1])+')')));if(p&&canMoney()){const sp=supPrice(supSel.value,p);ucost.value=sp?String(sp):(p.cost?String(p.cost):'')}updPrev()};
+  const fillColors=()=>{const p=S.products.find(x=>x.id===prodSel.value);gIn=[];grid.replaceChildren();if(p){const cs=colorsOf(p);grid.append(h('div',{class:'muted',style:'margin-bottom:6px'},'اكتبي العدد قدام كل لون استلمتيه (سيبي الباقي فاضي)'),h('div',{class:'tablewrap'},h('table',{},h('tbody',{},cs.map(c=>{const inp=h('input',{type:'number',min:0,placeholder:'0',style:'width:90px','aria-label':'عدد '+c[0]});gIn.push([c[0],inp]);return h('tr',{},h('td',{class:'name'},c[0]),h('td',{class:'muted'},'في المخزن: '+fmt(c[1])),h('td',{},inp))})))))}};
   prodQ.addEventListener('input',fillProds);prodSel.addEventListener('change',fillColors);supSel.addEventListener('change',fillColors);
   const drawItems=()=>{itemsBox.replaceChildren();if(!st.items.length){itemsBox.append(h('p',{class:'muted',style:'margin:8px 0 0'},'لا توجد أصناف في الاستلام بعد.'));return}
     const money=canMoney();const grand=h('strong',{});
@@ -1054,15 +1054,16 @@ function viewReceipts(){
         const pin=money?h('input',{type:'number',min:0,value:i.unitCost||'',style:'width:90px','aria-label':'سعر القطعة'}):null;if(pin)pin.addEventListener('input',recalc);
         return h('tr',{},h('td',{class:'name'},i.name+' · '+i.color),h('td',{},money?qin:'× '+fmt(i.qty)),money?h('td',{},pin):null,money?tot:null,h('td',{},h('button',{class:'btn small ghost',type:'button',onclick:()=>{st.items.splice(ix,1);drawItems()}},'حذف')))})))),
       h('p',{style:'margin:8px 0 0;font-size:1.05rem'},money?['إجمالي الفاتورة: ',grand]:[],h('span',{class:'muted'},(money?' · ':'')+fmt(st.items.reduce((s,i)=>s+i.qty,0))+' قطعة')));upd()};
-  const addBtn=h('button',{class:'btn ghost',type:'button',onclick:()=>{const p=S.products.find(x=>x.id===prodSel.value);if(!p||!colSel.value){toast('اختاري الموديل واللون');return}
-    st.items.push({pid:p.id,name:p.name,color:colSel.value,qty:Number(qty.value)||1,unitCost:(canMoney()?Number(ucost.value):0)||supPrice(supSel.value,p)||(canMoney()?(p.cost||0):0)});fillColors();drawItems();toast('أُضيف الصنف ('+fmt(st.items.length)+') — أضيفي غيره أو اضغطي تسجيل الاستلام')}},'+ إضافة صنف');
+  const addBtn=h('button',{class:'btn',type:'button',onclick:()=>{const p=S.products.find(x=>x.id===prodSel.value);if(!p){toast('اختاري الموديل');return}
+    const got=gIn.map(([c,i])=>[c,Number(i.value)||0]).filter(x=>x[1]>0);if(!got.length){toast('اكتبي عدد قدام لون واحد على الأقل');return}
+    got.forEach(([c,q])=>{const ex=st.items.find(i=>i.pid===p.id&&i.color===c);if(ex){ex.qty+=q;return}st.items.push({pid:p.id,name:p.name,color:c,qty:q,unitCost:supPrice(supSel.value,p)||(canMoney()?(p.cost||0):0)})});
+    fillColors();drawItems();toast('أُضيف '+p.name+' ('+fmt(got.length)+' لون). اختاري موديل تاني أو اضغطي تسجيل الاستلام')}},'+ أضيفي الموديل للفاتورة');
   const prev=h('div',{style:'margin-top:8px;font-weight:700;min-height:1.6em'});
   const updPrev=()=>{if(!canMoney()){prev.textContent='';return}const p=S.products.find(x=>x.id===prodSel.value);const pr=Number(ucost.value)||0,q=Number(qty.value)||0;prev.textContent=(p&&pr)?(p.name+' ← '+fmt(pr)+' ج × '+fmt(q)+' = '+egp(pr*q)):''};
   qty.addEventListener('input',updPrev);ucost.addEventListener('input',updPrev);
   qty.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();addBtn.click()}});
   const form=h('div',{class:'card'},h('strong',{},'استلام شغل جديد'),
-    h('div',{class:'row',style:'margin-top:10px'},h('label',{},'المورد',supSel),h('label',{},'بحث عن موديل',prodQ),h('label',{style:'flex:1;min-width:180px'},'الموديل',prodSel),h('label',{},'اللون',colSel),h('label',{},'العدد',qty),canMoney()?h('label',{},'تكلفة القطعة',ucost):null,
-      addBtn),prev,itemsBox,
+    h('div',{class:'row',style:'margin-top:10px'},h('label',{},'المورد',supSel),h('label',{},'بحث عن موديل',prodQ),h('label',{style:'flex:1;min-width:180px'},'الموديل',prodSel),addBtn),grid,prev,itemsBox,
     h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:1;min-width:200px'},'ملاحظات',note),h('button',{class:'btn',type:'button',onclick:async()=>{
       if(!st.items.length){toast('أضيفي صنفًا للاستلام');return}
       const sup=S.suppliers.find(x=>x.id===supSel.value);const total=st.items.reduce((s,i)=>s+i.unitCost*i.qty,0);
