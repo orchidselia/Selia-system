@@ -1247,7 +1247,7 @@ function viewWholesale(){
       if(pcSel.value)await cashAdj(pcSel.value,amount);
       toast('تم تسجيل الدفعة'+(pcSel.value?' واتضافت للسيولة':''))}catch(e){toast('تعذر الحفظ: '+(e.message||e.code))}}
   const lAmt=h('input',{id:'wh-amt',type:'number',min:0}),lNote=h('input',{id:'wh-note',placeholder:'اختياري'});
-  const lumpForm=h('div',{class:'card'},h('strong',{},'تسجيل دفعة مبلغ'),h('p',{class:'muted',style:'margin:6px 0 0'},'تُخصم من أقدم فاتورة ثم التي بعدها. ولسداد قطعة بعينها اضغطي «سداد» أمامها في الفاتورة.'),h('div',{class:'row',style:'margin-top:10px'},h('label',{},'المبلغ',lAmt),h('label',{},'دخلت في',pcSel),h('label',{style:'flex:1;min-width:140px'},'ملاحظة',lNote),h('button',{class:'btn',type:'button',onclick:()=>{const g=groups().find(x=>x.k===st.sel);const v=Number(lAmt.value);if(!g||!v){toast('اكتبي المبلغ');return}lump(g,v,lNote.value.trim()).then(()=>{lAmt.value='';lNote.value=''})}},'تسجيل')));
+  const lumpForm=h('div',{class:'card'},h('strong',{},'السداد بالقطعة'),h('p',{class:'muted',style:'margin:6px 0 0'},'اضغطي «سداد» أمام كل قطعة سددتها العميلة، والمبلغ بيتجمع لوحده. وبيدخل السيولة في الحساب اللي تختاريه هنا.'),h('div',{class:'row',style:'margin-top:10px'},h('label',{},'الفلوس دخلت في',pcSel)));
   const listBox=h('div'),detail=h('div');
   function drawList(){
     const gs=groups();
