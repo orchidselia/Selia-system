@@ -1221,7 +1221,7 @@ function viewSuppliers(){
     let run=0;mv.forEach(m=>{run+=m.debit-m.pay;m.run=run});
     const totB=sum(buys,p=>p.total),totP=sum(pays,p=>p.amount),bal=totB-totP;
     const wk=weekStart(Date.now());
-    const subBar=h('div',{class:'chips'},[['acct','كشف الحساب'],['inv','فاتورة جديدة'],['pay','دفعة'],...(canMoney()?[['price','أسعار المورد']]:[])].map(([k,v])=>h('button',{type:'button','aria-pressed':String(st.sub===k),onclick:()=>{st.sub=k;if(k==='inv')ivSel.replaceChildren();drawDetail()}},v)));
+    const subBar=h('div',{class:'chips'},[['acct','كشف الحساب'],['inv','فاتورة جديدة'],['out','➕ حاجة من بره المخزن'],['pay','دفعة'],...(canMoney()?[['price','أسعار المورد']]:[])].map(([k,v])=>h('button',{type:'button','aria-pressed':String(st.sub===k),onclick:()=>{st.sub=k;if(k==='inv')ivSel.replaceChildren();drawDetail()}},v)));
     const rows=[...mv].reverse().map(m=>{
       const txt=m.k==='b'?((m.d.items||[]).map(i=>i.name+' '+i.color+' ×'+i.qty).join('، ')||'')+(m.d.note?((m.d.items||[]).length?' · ':'')+m.d.note:'')||'فاتورة':'دفعة'+(m.d.note?' · '+m.d.note:'');
       return h('tr',{},h('td',{},dstr(m.ts)),h('td',{class:'name'},h('span',{class:'pill '+(m.k==='b'?'warn':'good'),style:'margin-inline-end:6px'},m.k==='b'?'فاتورة':'دفعة'),txt),
@@ -1232,7 +1232,7 @@ function viewSuppliers(){
       h('div',{class:'grid'},kpi('إجمالي الفواتير',egp(totB)),kpi('إجمالي الدفعات',egp(totP)),kpi('المتبقي عليكِ',egp(Math.max(0,bal)),'gold'),kpi('هذا الأسبوع: فواتير',egp(sum(buys.filter(p=>p.ts>=wk),p=>p.total))),kpi('هذا الأسبوع: دفعات',egp(sum(pays.filter(p=>p.ts>=wk),p=>p.amount)))),
       h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn',type:'button',onclick:()=>{S.pendingSup=s.id;showTab('receipts')}},'+ استلام جديد من هذا المورد')),
       subBar,
-      ...(st.sub==='inv'?[ivForm]:st.sub==='pay'?[payForm,invForm]:st.sub==='price'&&canMoney()?[priceForm]:[]),
+      ...(st.sub==='inv'?[ivForm]:st.sub==='out'?[h('p',{class:'muted',style:'margin:8px 0'},'اكتبي اسم الحاجة والمبلغ. بتتضاف على حساب المورد، ومبتدخلش المخزن ولا المصروفات ولا الأرباح.'),invForm]:st.sub==='pay'?[payForm,invForm]:st.sub==='price'&&canMoney()?[priceForm]:[]),
       ...(st.sub!=='acct'?[]:[h('h2',{},'كشف الحساب'),
       rows.length?h('div',{class:'tablewrap'},h('table',{},h('thead',{},h('tr',{},h('th',{},'التاريخ'),h('th',{},'البيان'),h('th',{},'فاتورة'),h('th',{},'دفعة'),h('th',{},'الرصيد'),h('th',{}))),h('tbody',{},rows))):empty('لا توجد حركات لهذا المورد بعد.'),
       h('p',{class:'note'},'الرصيد = مجموع الفواتير − مجموع الدفعات حتى تلك الحركة. الفاتورة المسجلة بلا سعر لا تدخل في الرصيد حتى تُسعَّر من تبويب الاستلامات.'),]),
