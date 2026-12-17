@@ -634,7 +634,7 @@ function viewOverview(){
     if(isOwnerFull()){const up=dayLockUp(),td=new Date().toISOString().slice(0,10);
       const setLock=async v=>{try{await db.doc('flags/dayLock').set({phone:'',ignore:true,upTo:v,by:S.name||'',ts:Date.now()});toast(v?'اتقفل لحد '+v:'اتفتح');draw()}catch(e){toast('تعذّر الحفظ')}};
       root.append(h('div',{class:'card',style:'margin-top:12px'},h('strong',{},'🔒 قفل اليوم'),h('p',{class:'muted',style:'margin:6px 0'},up?'مقفول لحد '+up+'. مفيش حد غيرك يعدّل أو يمسح مصروفات أو استلامات أو مرتبات لحد اليوم ده.':'لسه ما قفلتيش أي يوم.'),
-        h('div',{class:'row'},confirmBtn('🔒 اقفلي لحد النهارده',()=>setLock(td),'btn','lockday'),up?confirmBtn('فتح القفل',()=>setLock(''),'btn ghost','unlockday'):null)))}
+        h('div',{class:'row'},confirmBtn('🔒 اقفلي لحد النهارده',()=>setLock(td),'btn','lockday'),up?confirmBtn('فتح القفل',()=>setLock(''),'btn ghost','unlockday'):null)));root.append(backupCard())}
     root.append(h('button',{type:'button',class:'btn',style:'margin-top:14px;width:100%',onclick:()=>{st.vz=true;draw();window.scrollTo(0,0)}},'📊 رسوم بيانية'));
     root.append(h('div',{class:'chips',style:'margin-top:10px'},Object.entries(PN).map(([k,v])=>h('button',{type:'button','aria-pressed':String(st.p===k),onclick:()=>{st.p=k;draw()}},v))));
     /* المؤشرات */
@@ -2168,6 +2168,46 @@ function importCard(){
   }catch(e){$('#main').replaceChildren(h('div',{class:'empty'},'تعذّر الاتصال. تأكدي من الإنترنت وحدّثي الصفحة.'))}
 })();
 
+
+/* ====== نسخة احتياطية كاملة (قراءة فقط عند النسخ والمقارنة) ====== */
+const BK_COLS=[...COLS,'directory','meta'];
+function bkSer(v){if(v&&typeof v==='object'){if(typeof v.toDate==='function'&&typeof v.seconds==='number')return{__ts:[v.seconds,v.nanoseconds||0]};if(Array.isArray(v))return v.map(bkSer);const o={};for(const k in v)o[k]=bkSer(v[k]);return o}return v}
+function bkDe(v,TS){if(v&&typeof v==='object'){if(Array.isArray(v)){return v.map(x=>bkDe(x,TS))}const k=Object.keys(v);if(k.length===1&&k[0]==='__ts'&&TS)return new TS(v.__ts[0],v.__ts[1]);const o={};for(const x of k)o[x]=bkDe(v[x],TS);return o}return v}
+async function bkExport(store,project){const out={app:'selia',version:1,exportedAt:new Date().toISOString(),project:project||'',counts:{},data:{}};
+  for(const c of BK_COLS){const q=await store.collection(c).get();out.data[c]={};q.docs.forEach(d=>{out.data[c][d.id]=bkSer(d.data())});out.counts[c]=q.docs.length}
+  return out}
+const bkKey=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,y)=>(o[y]=x[y],o),{}):x);
+async function bkCompare(store,bk){const r={same:0,missing:[],changed:[],extra:[]};
+  for(const c of BK_COLS){const q=await store.collection(c).get(),live={};q.docs.forEach(d=>{live[d.id]=bkKey(bkSer(d.data()))});const f=(bk.data&&bk.data[c])||{};
+    for(const id of Object.keys(f)){if(!(id in live))r.missing.push(c+'/'+id);else if(live[id]!==bkKey(f[id]))r.changed.push(c+'/'+id);else r.same++}
+    for(const id of Object.keys(live))if(!(id in f))r.extra.push(c+'/'+id)}
+  return r}
+async function bkRestore(store,bk,TS,prog){if(!bk||bk.app!=='selia'||!bk.data)throw new Error('الملف ده مش نسخة احتياطية من سيليا');
+  let ok=0;const bad=[];
+  for(const c of BK_COLS){const f=bk.data[c];if(!f)continue;const ids=Object.keys(f);
+    for(let i=0;i<ids.length;i+=20){await Promise.all(ids.slice(i,i+20).map(async id=>{try{await store.doc(c+'/'+id).set(bkDe(f[id],TS));ok++}catch(e){bad.push(c+'/'+id)}}));if(prog)prog(ok,bad.length)}}
+  return{ok,bad}}
+function backupCard(){
+  const out=h('div',{class:'muted',style:'margin-top:8px;white-space:pre-line'}),fileIn=h('input',{type:'file',accept:'.json,application/json','aria-label':'ملف النسخة'});
+  const readFile=async()=>{const f=fileIn.files&&fileIn.files[0];if(!f){toast('اختاري ملف النسخة أولًا');return null}try{return JSON.parse(await f.text())}catch(e){toast('الملف مش سليم');return null}};
+  const dl=h('button',{class:'btn',type:'button',onclick:async()=>{dl.disabled=true;out.textContent='جاري القراءة...';
+    try{const bk=await bkExport(fdb,FB_CONFIG.projectId),txt=JSON.stringify(bk),n=Object.values(bk.counts).reduce((a,b)=>a+b,0),d=new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='selia-backup-'+d+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+      out.textContent='✅ اتنزّلت النسخة: '+fmt(n)+' سجل.\n'+Object.entries(bk.counts).filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join(' · ')+'\n⚠️ الملف فيه الرموز السرية المشفّرة للموظفين، فاحفظيه عندك بس ومتبعتيهوش لأي حد.'}
+    catch(e){out.textContent='تعذّر عمل النسخة: '+(e.message||e.code||e)}finally{dl.disabled=false}}},'⬇️ نزّلي نسخة كاملة (JSON)');
+  const cmp=h('button',{class:'btn ghost',type:'button',onclick:async()=>{const bk=await readFile();if(!bk)return;cmp.disabled=true;out.textContent='جاري المقارنة (قراءة فقط)...';
+    try{const r=await bkCompare(fdb,bk);const lines=['متطابق: '+r.same+' سجل','موجود في الملف ومش موجود دلوقتي: '+r.missing.length,'مختلف: '+r.changed.length,'جديد بعد النسخة: '+r.extra.length];
+      if(!r.missing.length&&!r.changed.length)lines.unshift('✅ كل سجلات الملف موجودة وسليمة'+(r.extra.length?' (والجديد ده اتضاف بعد النسخة وده طبيعي).':'.'));
+      const ex=[...r.missing,...r.changed].slice(0,10);if(ex.length)lines.push('أمثلة: '+ex.join('، '));out.textContent=lines.join('\n')}
+    catch(e){out.textContent='تعذّرت المقارنة: '+(e.message||e.code||e)}finally{cmp.disabled=false}}},'🔍 قارني الملف بالبيانات الحالية');
+  const conf=h('input',{placeholder:'اكتبي: استعادة',id:'bk-conf',autocomplete:'off'});
+  const rs=h('button',{class:'btn ghost',type:'button',onclick:async()=>{if(conf.value.trim()!=='استعادة'){toast('اكتبي كلمة «استعادة» للتأكيد');return}const bk=await readFile();if(!bk)return;rs.disabled=true;out.textContent='جاري الاستعادة...';
+    try{const r=await bkRestore(fdb,bk,firebase.firestore.Timestamp,(a,b)=>{out.textContent='اتكتب '+a+' سجل'+(b?' · فشل '+b:'')+'...'});out.textContent=(r.bad.length?'⚠️':'✅')+' اتكتب '+r.ok+' سجل. فشل: '+r.bad.length+(r.bad.length?'\n'+r.bad.slice(0,10).join('، '):'')+'\nالاستعادة بتكتب فوق نفس السجلات ومبتمسحش أي حاجة.'}
+    catch(e){out.textContent='تعذّرت الاستعادة: '+(e.message||e.code||e)}finally{rs.disabled=false}}},'♻️ استعيدي من الملف');
+  return h('div',{class:'card',style:'margin-top:12px'},h('strong',{},'🗄️ نسخة احتياطية كاملة'),h('p',{class:'muted',style:'margin:6px 0'},'بتنزّل كل بيانات السيستم في ملف واحد: الأوردرات والمخزون والحسابات والموظفين والأدوار وسجل المراجعة.'),
+    h('div',{class:'row'},dl),h('div',{style:'margin-top:10px'},fileIn),h('div',{class:'row',style:'margin-top:8px'},cmp),
+    h('details',{style:'margin-top:10px'},h('summary',{},'الاستعادة (للطوارئ فقط)'),h('p',{class:'muted',style:'margin:6px 0'},'بتكتب سجلات الملف فوق نفس السجلات. مبتمسحش حاجة جديدة. ما تستخدميهاش إلا لو حصلت مشكلة فعلًا.'),h('div',{class:'row'},conf,rs)),out)
+}
 
 </script>
 
