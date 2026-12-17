@@ -1230,27 +1230,31 @@ function viewWholesale(){
   const paidOf=o=>sum(base(o),x=>x.amount);
   const groups=()=>{const m={};S.orders.filter(o=>o.credit&&o.status!=='cancelled'&&o.status!=='returned').forEach(o=>{const k=norm(o.customer);(m[k]=m[k]||{k,name:o.customer,os:[]}).os.push(o)});
     return Object.values(m).map(g=>{g.total=sum(g.os,orderTotal);g.paid=sum(g.os,paidOf);g.bal=g.total-g.paid;return g}).sort((a,b)=>b.bal-a.bal)};
+  const pcSel=h('select',{id:'wh-cash','aria-label':'دخلت في'});
+  const fillCash=()=>{const cur=pcSel.value,cs=S.cashbox||[];pcSel.replaceChildren(h('option',{value:''},'من غير إضافة للسيولة'),...cs.map(c=>h('option',{value:c.id},c.name)));const d=cs.find(c=>/انست|إنست|instapay/i.test(c.name));pcSel.value=cs.some(c=>c.id===cur)?cur:(d?d.id:'')};
+  const cashAdj=async(id,delta)=>{const cb=(S.cashbox||[]).find(c=>c.id===id);if(!cb||!delta)return;await db.doc('cashbox/'+id).update({amount:(cb.amount||0)+delta,ts:Date.now()})};
   async function save(o,items,pays){await db.doc('orders/'+o.id).update({items,pays,paid:sum(pays,x=>x.amount)})}
   async function payItem(o,ix,delta){
-    try{const items=(o.items||[]).map(i=>({...i}));const it=items[ix];const cur=it.paidQty||0;let pays=[...base(o)];
-      if(delta>0){const n=Math.min(delta,it.qty-cur);if(n<=0)return;it.paidQty=cur+n;pays.push({ts:Date.now(),amount:it.price*n,qty:n,label:it.name+(it.color?' '+it.color:'')+(n>1?' × '+n:''),item:ix})}
-      else{let j=-1;pays.forEach((p,n)=>{if(p.item===ix)j=n});if(j<0){toast('لا يوجد سداد مسجل لهذه القطعة لتتراجعي عنه');return}it.paidQty=Math.max(0,cur-(pays[j].qty||1));pays.splice(j,1)}
-      await save(o,items,pays);toast(delta>0?'تم تسجيل سداد '+fmt(Math.min(delta,it.qty))+' قطعة':'تم التراجع')}catch(e){toast('تعذر الحفظ: '+(e.message||e.code))}}
+    try{const items=(o.items||[]).map(i=>({...i}));const it=items[ix];const cur=it.paidQty||0;let pays=[...base(o)],undo=null;
+      if(delta>0){const n=Math.min(delta,it.qty-cur);if(n<=0)return;it.paidQty=cur+n;pays.push({ts:Date.now(),amount:it.price*n,qty:n,label:it.name+(it.color?' '+it.color:'')+(n>1?' × '+n:''),item:ix,...(pcSel.value?{cashId:pcSel.value}:{})})}
+      else{let j=-1;pays.forEach((p,n)=>{if(p.item===ix)j=n});if(j<0){toast('لا يوجد سداد مسجل لهذه القطعة لتتراجعي عنه');return}it.paidQty=Math.max(0,cur-(pays[j].qty||1));undo=pays[j];pays.splice(j,1)}
+      await save(o,items,pays);if(delta>0&&pcSel.value)await cashAdj(pcSel.value,pays[pays.length-1].amount);if(undo&&undo.cashId)await cashAdj(undo.cashId,-undo.amount);toast(delta>0?'تم تسجيل سداد '+fmt(Math.min(delta,it.qty))+' قطعة':'تم التراجع')}catch(e){toast('تعذر الحفظ: '+(e.message||e.code))}}
   async function removePay(o,pi){
-    try{let pays=[...base(o)];const p=pays[pi];const items=(o.items||[]).map(i=>({...i}));if(p&&p.item!==undefined&&items[p.item])items[p.item].paidQty=Math.max(0,(items[p.item].paidQty||0)-(p.qty||1));pays.splice(pi,1);await save(o,items,pays);toast('تم حذف الدفعة')}catch(e){toast('تعذر الحفظ')}}
+    try{let pays=[...base(o)];const p=pays[pi];const items=(o.items||[]).map(i=>({...i}));if(p&&p.item!==undefined&&items[p.item])items[p.item].paidQty=Math.max(0,(items[p.item].paidQty||0)-(p.qty||1));pays.splice(pi,1);await save(o,items,pays);if(p&&p.cashId)await cashAdj(p.cashId,-(p.amount||0));toast('تم حذف الدفعة'+(p&&p.cashId?' وخُصمت من السيولة':''))}catch(e){toast('تعذر الحفظ')}}
   async function lump(g,amount,note){
     try{let left=amount;const os=[...g.os].sort((a,b)=>a.ts-b.ts);
-      for(let n=0;n<os.length&&left>0;n++){const o=os[n];const rem=orderTotal(o)-paidOf(o);const last=n===os.length-1;if(rem<=0&&!last)continue;const take=last?left:Math.min(rem,left);left-=take;await save(o,o.items||[],[...base(o),{ts:Date.now(),amount:take,label:note||'دفعة'}])}
-      toast('تم تسجيل الدفعة')}catch(e){toast('تعذر الحفظ: '+(e.message||e.code))}}
+      for(let n=0;n<os.length&&left>0;n++){const o=os[n];const rem=orderTotal(o)-paidOf(o);const last=n===os.length-1;if(rem<=0&&!last)continue;const take=last?left:Math.min(rem,left);left-=take;await save(o,o.items||[],[...base(o),{ts:Date.now(),amount:take,label:note||'دفعة',...(pcSel.value?{cashId:pcSel.value}:{})}])}
+      if(pcSel.value)await cashAdj(pcSel.value,amount);
+      toast('تم تسجيل الدفعة'+(pcSel.value?' واتضافت للسيولة':''))}catch(e){toast('تعذر الحفظ: '+(e.message||e.code))}}
   const lAmt=h('input',{id:'wh-amt',type:'number',min:0}),lNote=h('input',{id:'wh-note',placeholder:'اختياري'});
-  const lumpForm=h('div',{class:'card'},h('strong',{},'تسجيل دفعة مبلغ'),h('p',{class:'muted',style:'margin:6px 0 0'},'تُخصم من أقدم فاتورة ثم التي بعدها. ولسداد قطعة بعينها اضغطي «سداد» أمامها في الفاتورة.'),h('div',{class:'row',style:'margin-top:10px'},h('label',{},'المبلغ',lAmt),h('label',{style:'flex:1;min-width:140px'},'ملاحظة',lNote),h('button',{class:'btn',type:'button',onclick:()=>{const g=groups().find(x=>x.k===st.sel);const v=Number(lAmt.value);if(!g||!v){toast('اكتبي المبلغ');return}lump(g,v,lNote.value.trim()).then(()=>{lAmt.value='';lNote.value=''})}},'تسجيل')));
+  const lumpForm=h('div',{class:'card'},h('strong',{},'تسجيل دفعة مبلغ'),h('p',{class:'muted',style:'margin:6px 0 0'},'تُخصم من أقدم فاتورة ثم التي بعدها. ولسداد قطعة بعينها اضغطي «سداد» أمامها في الفاتورة.'),h('div',{class:'row',style:'margin-top:10px'},h('label',{},'المبلغ',lAmt),h('label',{},'دخلت في',pcSel),h('label',{style:'flex:1;min-width:140px'},'ملاحظة',lNote),h('button',{class:'btn',type:'button',onclick:()=>{const g=groups().find(x=>x.k===st.sel);const v=Number(lAmt.value);if(!g||!v){toast('اكتبي المبلغ');return}lump(g,v,lNote.value.trim()).then(()=>{lAmt.value='';lNote.value=''})}},'تسجيل')));
   const listBox=h('div'),detail=h('div');
   function drawList(){
     const gs=groups();
     if(!gs.length){listBox.replaceChildren(empty('لا يوجد عملاء جملة بعد. سجّلي الطلب كـ «آجل» من تبويب الطلبات فيظهر العميل هنا.'));return}
     listBox.replaceChildren(h('div',{class:'tiles models'},gs.map(g=>h('button',{type:'button',class:'tile cat','aria-pressed':String(st.sel===g.k),onclick:()=>{st.sel=g.k;drawList();drawDetail();detail.scrollIntoView({behavior:'smooth',block:'start'})}},h('strong',{},g.name),h('span',{class:'pill '+(g.bal>0?'warn':'good')},g.bal>0?'متبقٍ '+egp(g.bal):'مسدد بالكامل'),h('span',{class:'muted'},fmt(g.os.length)+' فاتورة · الإجمالي '+egp(g.total))))));
   }
-  function drawDetail(){
+  function drawDetail(){fillCash();
     const g=groups().find(x=>x.k===st.sel);
     if(!g){detail.replaceChildren(h('p',{class:'muted',style:'margin:12px 0'},'اضغطي على اسم العميل لعرض فواتيره وما سدده.'));return}
     const os=[...g.os].sort((a,b)=>b.ts-a.ts);
