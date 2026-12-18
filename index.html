@@ -2129,7 +2129,7 @@ function viewHome(){
       kids.push(h('div',{class:'hgrid'},go(card('📦','جاهز للشحن',fmt(prep+ready),'جهّزه واشحنه','dark'),'ship'),go(card('🚚','اتشحن النهارده',fmt(shippedToday),'عدد اللي خرج'),'shipped'),go(card('⏳','قيد التنفيذ',fmt(pend),'اضغط لتشوفها'),'pending')));
       kids.push(h('div',{class:'hsec'},'إجراءات سريعة'),h('div',{class:'hgrid'},act('orders','الطلبات'),act('receipts','استلام شغل'),act('inventory','المخزن'),act('handover','كشف المصطفى'),act('returns','المرتجعات'),act('office','حسابات المكتب')));
     }else{
-      const acts=[act('orders','تسجيل أوردر',openNew),act('stock','المخزن'),act('track','موقف الطلب')];if((ACCESS[S.role]||[]).includes('returns'))acts.push(act('returns','المرتجعات'));if((ACCESS[S.role]||[]).includes('review'))acts.push(act('review','مراجعة الأوردرات'));if((ACCESS[S.role]||[]).includes('recon'))acts.push(act('recon','مطابقة الحسابات'));
+      const acts=S.role==='strass'?[act('strass','شغلي (ستراس)')]:[act('orders','تسجيل أوردر',openNew),act('stock','المخزن'),act('track','موقف الطلب')];if((ACCESS[S.role]||[]).includes('returns'))acts.push(act('returns','المرتجعات'));if((ACCESS[S.role]||[]).includes('review'))acts.push(act('review','مراجعة الأوردرات'));if((ACCESS[S.role]||[]).includes('recon'))acts.push(act('recon','مطابقة الحسابات'));
       if(S.role==='review'){const rp=reconPending().length,cd=card('↩️','مرتجعات للمراجعة',fmt(rp),rp?'اضغطي لتراجعيها':'مفيش جديد','dark');cd.style.cursor='pointer';cd.addEventListener('click',()=>showTab('recon'));kids.push(h('div',{class:'hgrid'},cd))}
 
       kids.push(h('div',{class:'hsec'},'إجراءات سريعة'),h('div',{class:'hgrid'},...acts));
