@@ -56,6 +56,14 @@ body.newui .order .row{gap:8px}
 body.newui .order .row select{min-height:40px}
 body.newui .chips button{border-radius:999px;padding:7px 14px;font-weight:700}
 body.newui .ordbar input[type=search]{border-radius:999px;padding-inline:16px}
+body.newui .ordh2.ordh2{margin:14px 0 6px;padding:5px 12px;font-size:.95rem;border-radius:12px;background:linear-gradient(135deg,#0e5a57,#14766f);color:#fff;border-inline-start:0;display:flex;align-items:center;gap:8px}
+body.newui .ordh2[data-ic]::before{width:24px;height:24px;background:rgba(255,255,255,.2)}
+body.newui .ordbar{flex-wrap:nowrap;gap:6px;margin-top:0;padding:6px;border-radius:14px;background:#e6f2f0;border:1px solid #14766f33}
+body.newui .ordbar input{height:36px;padding:0 10px;font-size:.9rem;min-width:0;margin:0}
+body.newui .ordbar input[type=search]{flex:1 1 auto;min-width:0;border-radius:999px;padding-inline:12px}
+body.newui .ordbar input[type=date]{flex:0 0 124px;width:124px}
+body.newui .ordbar .btn{flex:0 0 auto;height:36px;padding:0 12px}
+
 body.newui .newbox{border-radius:20px;overflow:hidden;margin:14px 0}
 body.newui .newbox>summary{font-size:1.05rem}
 body.newui .order .muted{font-size:.8rem}
@@ -512,6 +520,7 @@ function gxNode(n){
 (function(){try{new MutationObserver(ms=>{if(S.role!=='office')return;for(const m of ms){if(m.type==='characterData')gxNode(m.target);else m.addedNodes.forEach(gxNode)}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true})}catch(e){}})();
 const OORD_OPEN=new Set();
 function collapseCard(o,card){const hd=card.firstElementChild,det=document.createElement('details');det.className=card.className+' ocoll';const sm=document.createElement('summary');sm.append(hd);det.append(sm);while(card.firstChild)det.append(card.firstChild);det.open=OORD_OPEN.has(o.id);det.addEventListener('toggle',()=>{det.open?OORD_OPEN.add(o.id):OORD_OPEN.delete(o.id)});return det}
+(function(){const fx=n=>{try{if(n.nodeType!==1)return;(n.matches&&n.matches('input[type=date]')?[n]:[]).concat([...n.querySelectorAll?n.querySelectorAll('input[type=date]'):[]]).forEach(d=>{if(d.lang!=='en')d.lang='en';if(d.dir!=='ltr')d.dir='ltr'})}catch(e){}};try{new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(fx))).observe(document.documentElement,{childList:true,subtree:true});fx(document.body||document.documentElement)}catch(e){}})();
 function officeWelcome(){
   if(S.role!=='office'||document.getElementById('offwel'))return;
   const conf=S.orders.filter(o=>o.status==='confirmed'),canc=S.orders.filter(o=>o.status==='cancelled');
@@ -906,7 +915,7 @@ function viewOrders(){
   const f={customer:h('input',{id:'o-name'}),phone:h('input',{id:'o-phone',type:'tel',inputmode:'tel'}),gov:h('select',{id:'o-gov'},GOVS.map(g=>h('option',{},g))),ship:h('input',{id:'o-ship',type:'number',min:0,value:70}),note:h('input',{id:'o-note'}),addr:h('input',{id:'o-addr'})};
   const itemsBox=h('div'),listBox=h('div'),availBox=h('div'),chips=h('div',{class:'chips'}),lastBox=h('div');
   const nameQ=h('input',{type:'search',id:'o-search',placeholder:'🔍 اسم أو رقم','aria-label':'بحث عن طلب'});nameQ.addEventListener('input',()=>drawList());
-  const dayIn=h('input',{type:'date',id:'o-day','aria-label':'يوم معين'});dayIn.addEventListener('change',()=>drawList());
+  const dayIn=h('input',{type:'date',id:'o-day','aria-label':'يوم معين',lang:'en',dir:'ltr'});dayIn.addEventListener('change',()=>drawList());
   const aq=h('input',{id:'o-avail',type:'search',placeholder:'اكتبي اسم الموديل لتري الألوان المتاحة'});
   aq.addEventListener('input',()=>{st.q=aq.value.trim().toLowerCase();drawAvail()});
   const inCart=(pid,color)=>st.items.filter(i=>i.pid===pid&&i.color===color).reduce((s,i)=>s+i.qty,0);
@@ -1134,7 +1143,7 @@ function viewOrders(){
     const gs=Object.values(m).map(g=>{const p=S.products.find(x=>x.id===g.pid),cl=p?colorsOf(p):[];return{...g,rows:Object.entries(g.cols).map(([c,n])=>{const st=(cl.find(a=>a[0]===c)||[0,0])[1]||0;return{c,n,st,short:Math.max(0,n-st)}}).sort((a,b)=>b.short-a.short||b.n-a.n)}}).sort((a,b)=>b.n-a.n),tot=gs.reduce((t,g)=>t+g.n,0);
     needBox.replaceChildren(h('details',{class:'card needbox'},h('summary',{style:'cursor:pointer;font-weight:800'},'🧵 المطلوب تصنيعه (قيد التنفيذ): '+fmt(tot)+' قطعة'+(gs.length?' · '+fmt(gs.length)+' موديل':'')),
       gs.length?h('div',{},...gs.map(g=>h('div',{style:'border-top:1px solid var(--line);padding:8px 0'},h('div',{style:'display:flex;justify-content:space-between;gap:8px;font-weight:800'},h('span',{},g.name),h('span',{},fmt(g.n)+' قطعة')),...g.rows.map(r=>h('div',{class:'muted',style:'display:flex;justify-content:space-between;gap:8px;font-size:.95rem'},h('span',{},r.c+' × '+fmt(r.n)),h('span',{style:r.short?'color:var(--bad);font-weight:700':''},r.short?'ناقص '+fmt(r.short)+' (في المخزن '+fmt(r.st)+')':'المخزن '+fmt(r.st)))))),h('p',{class:'muted',style:'margin:6px 0 0;font-size:.85rem'},'الأحمر هو الناقص فعلًا، يعني المطلوب أكتر من اللي في المخزن.')):h('p',{class:'muted'},'مفيش أوردرات قيد التنفيذ دلوقتي.')))};
-  root.append(closeBox,needBox,lastBox,...(canCreate?[newBox]:[]),h('h2',{},'الطلبات'),h('div',{class:'ordbar'},nameQ,dayIn,h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';nameQ.value='';drawList()}},'مسح')),chips,listBox,h('p',{class:'note'},'تُخصم الكمية من اللون عند تحويل الطلب إلى "تم الشحن"، وتُعاد إذا أصبح "مرتجع" أو "ملغي". تسجّل الموظفات الطلبات ويؤكدنها، ويؤكد المجهِّز الشحن والمرتجع.'));
+  root.append(closeBox,needBox,lastBox,...(canCreate?[newBox]:[]),h('h2',{class:'ordh2'},'الطلبات'),h('div',{class:'ordbar'},nameQ,dayIn,h('button',{class:'btn ghost small',type:'button',onclick:()=>{dayIn.value='';nameQ.value='';drawList()}},'مسح')),chips,listBox,h('p',{class:'note'},'تُخصم الكمية من اللون عند تحويل الطلب إلى "تم الشحن"، وتُعاد إذا أصبح "مرتجع" أو "ملغي". تسجّل الموظفات الطلبات ويؤكدنها، ويؤكد المجهِّز الشحن والمرتجع.'));
   if(noNums())chips.hidden=true;
   return{el:root,refresh:()=>{if(S.ordFilter){st.filter=S.ordFilter;S.ordFilter=null}drawClose();drawNeed();drawAvail();drawList()},init:()=>{drawClose();drawNeed();drawAvail();drawItems();drawList()}};
 }
