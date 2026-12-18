@@ -334,6 +334,15 @@ function monthStats(m){
 function weekStart(ts){const d=new Date(ts);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+1)%7));return d.getTime()}
 function periodRange(p){const now=Date.now();if(p==='last7'){return[now-7*864e5,now+864e5]}if(p==='week'){const a=weekStart(now);return[a,a+7*864e5]}if(p==='month'){const d=new Date();return[new Date(d.getFullYear(),d.getMonth(),1).getTime(),new Date(d.getFullYear(),d.getMonth()+1,1).getTime()]}return[0,9e15]}
 const credRec=f=>{let sales=0,gross=0;S.orders.filter(o=>o.credit&&(o.status==='shipped'||o.status==='delivered')).forEach(o=>{const t=orderTotal(o);if(t<=0)return;const r=orderProfit(o)/t;const pays=(o.pays||[]).filter(p=>f(p.ts));let amt=pays.reduce((s,p)=>s+(p.amount||0),0);if(!(o.pays||[]).length&&(o.paid||0)>0&&f(o.deliveredAt||o.shippedAt||o.ts))amt=Math.min(o.paid,t);sales+=amt;gross+=amt*r});return{sales,gross}};
+function expBreakdown(p){
+  const[a,b]=periodRange(p),inR=t=>t>=a&&t<b,ex=S.expenses.filter(e=>inR(new Date(e.date).getTime())),sumK=k=>ex.filter(e=>e.kind===k).reduce((t,e)=>t+(e.amount||0),0),
+    oth=ex.filter(e=>e.kind!=='fixed'&&e.kind!=='ads'),othT=oth.reduce((t,e)=>t+(e.amount||0),0);
+  const rows=[['ثابتة (إيجار وخدمات) — اتسجّلت في المصروفات',sumK('fixed')],['إعلانات',sumK('ads')],['مصروفات أخرى سجّلتيها',othT],['خسارة شحن مرتجعات العميلة رفضتها',retLoss(o=>inR(o.returnedAt||o.ts))],['شحن أوردرات مدام ليلى (بيتحسب لوحده)',lailaShip(inR)],['فرق تسوية المصطفى (المتوقع − المستلم)',settleDiff(inR)]];
+  const tot=rows.reduce((t,r)=>t+r[1],0);
+  return h('details',{class:'card',style:'margin-top:8px'},h('summary',{style:'cursor:pointer;font-weight:800'},'🔎 المصروفات جاية منين؟ ('+egp(tot)+')'),
+    h('div',{class:'tablewrap'},h('table',{},h('tbody',{},rows.filter(r=>r[1]).map(r=>h('tr',{},h('td',{class:'name'},r[0]),h('td',{},h('strong',{},egp(r[1]))))),h('tr',{},h('td',{class:'name'},h('strong',{},'الإجمالي')),h('td',{},h('strong',{},egp(tot))))))),
+    oth.length?h('div',{style:'margin-top:8px'},h('strong',{},'المصروفات الأخرى بالتفصيل:'),...oth.sort((x,y)=>(y.amount||0)-(x.amount||0)).slice(0,25).map(e=>h('div',{class:'muted'},'• '+(e.title||'—')+' · '+egp(e.amount||0)+' · '+(e.date||'')))):null,
+    h('p',{class:'muted',style:'margin:8px 0 0;font-size:.9rem'},'دفعات الموردين (أحمد، محمد، مينا...) والفلوس اللي بتسلميها لهم مش بتتحسب مصروف هنا. المرتبات منفصلة.'))}
 function periodStats(p){
   const[a,b]=periodRange(p),inR=t=>t>=a&&t<b;
   const out=S.orders.filter(o=>(o.status==='shipped'||o.status==='delivered')&&inR(o.shippedAt||o.ts));
@@ -578,6 +587,7 @@ function viewDashboard(){
     root.append(h('div',{class:'chips',style:'margin-top:14px'},Object.entries(PN).map(([k,v])=>h('button',{type:'button','aria-pressed':String(st.p===k),onclick:()=>{st.p=k;draw()}},v))));
     root.append(h('h2',{},'الشغل الذي خرج ('+PN[st.p]+')'),h('div',{class:'grid'},kpi('عدد الطلبات المشحونة',fmt(m.orders)),kpi('عدد القطع',fmt(m.pieces)),kpi('قيمته بسعر البيع',egp(m.outVal)),kpi('تكلفته',egp(m.outCost))));
     root.append(h('h2',{},'الأرباح ('+PN[st.p]+')'),h('div',{class:'grid'},kpi('مبيعات مُسلَّمة',egp(m.sales)+' · '+fmt(m.delivered)+' طلب'),kpi('مجمل الربح',egp(m.gross)),kpi('مصروفات',egp(m.exp)),kpi('مرتبات',(st.p==='week'||st.p==='last7')?'تُحتسب شهريًا':egp(m.sal)),kpi('صافي الربح',egp(m.net),'gold'),kpi('أموال استلمتِها',egp(m.collected))));
+    root.append(expBreakdown(st.p));
     {const nc=a.filter(p=>(Number(p.qty)||0)>0&&!(p.cost>0));
       if(nc.length)root.append(h('div',{class:'alertbar',role:'status',style:'margin-top:12px'},h('strong',{},'⚠️ موديلات في المخزن من غير تكلفة ('+fmt(nc.length)+'): رأس المال ناقص بسببها'),...nc.slice(0,15).map(p=>h('div',{class:'muted'},p.name+' · '+fmt(p.qty)+' قطعة')),h('div',{class:'muted'},'افتحي الموديل من «المخزن» واكتبي التكلفة وسجّليها.')))}
     root.append(h('h2',{},'رأس المال الآن'),h('div',{class:'grid'},kpi('مخزون بالتكلفة',egp(cost)),kpi('لدى المصطفى: تم تسليمها ولم تُحصَّل',egp(rc.due)),kpi('لدى المصطفى: قيد التسليم',egp(rc.road)),kpi('آجل عند العملاء',egp(rc.cred)),kpi('مبيعات الجملة (المُسلَّمة)',egp(S.orders.filter(o=>o.wholesale&&o.status==='delivered').reduce((x,o)=>x+orderTotal(o),0))),kpi('مديونية للموردين',egp(debt)),kpi('أصول أخرى (خامات وقماش)',egp(assetsTotal())),kpi('ديون خارجية',egp(loansTotal())),kpi('سيولة (كاش وبنك)',egp(S.cashbox.reduce((x,c)=>x+c.amount,0))),kpi('صافي رأس المال',egp(cost+assetsTotal()+rc.road+rc.cred+rc.due+S.cashbox.reduce((x,c)=>x+c.amount,0)-debt-loansTotal()),'gold')));
@@ -647,6 +657,7 @@ function viewOverview(){
     root.append(h('h2',{},'ملخص الفترة ('+PN[st.p]+')'),h('div',{class:'grid'},
       kpi('عدد الأوردرات',fmt(live.length)),kpi('قيمة الأوردرات',egp(salesVal)),kpi('مجمل الربح (المسلَّم)',egp(ps.gross)),kpi('المصروفات',egp(ps.exp)),kpi('صافي الربح',egp(ps.net),'gold'),kpi('أموال استلمتِها',egp(ps.collected)),kpi('ربح متوقع (في الطريق)',egp(roadP)),kpi('خسارة شحن المرفوض ('+fmt(refN)+' أوردر)',egp(refL))));
     root.append(h('p',{class:'note',style:'margin-top:8px'},'«ربح متوقع» و«خسارة شحن المرفوض» للاطلاع فقط ولا يدخلان في صافي الربح. المتوقع هو ربح الأوردرات المشحونة ولم تُسلَّم بعد (دون الآجل)، وينقص عند تسجيل المرتجع. خسارة المرفوض محسوبة بالفعل داخل «المصروفات».'));
+    root.append(expBreakdown(st.p));
     {const c=f=>os.filter(f).length,rt=os.filter(o=>o.status==='returned');
       const rows=[['إجمالي الأوردرات المسجّلة',os.length],['قيد التجهيز (جديد / قيد التنفيذ / مؤكد)',c(o=>['new','pending','confirmed'].includes(o.status))],['في الطريق (تم الشحن)',c(o=>o.status==='shipped')],['اتسلّمت',c(o=>o.status==='delivered')],['ملغية',c(o=>o.status==='cancelled')],['مرتجعة — الإجمالي',rt.length],['   ↳ العميلة دفعت الشحن',rt.filter(o=>o.retShip==='paid').length],['   ↳ رفضت تدفع الشحن (خسارة شحن)',rt.filter(o=>o.retShip==='refused').length],['   ↳ لم يُستدل على العميلة',rt.filter(o=>o.retShip==='unreach').length],['   ↳ مرتجع جزئي (بعض القطع)',c(o=>o.partialRet&&o.status!=='returned')]];
       const sent=c(o=>['shipped','delivered','returned'].includes(o.status));
