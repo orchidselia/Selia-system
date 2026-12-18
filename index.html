@@ -1088,7 +1088,7 @@ function viewReceipts(){
       if(!st.items.length){toast('أضيفي صنفًا للاستلام');return}
       const sup=S.suppliers.find(x=>x.id===supSel.value);const total=st.items.reduce((s,i)=>s+i.unitCost*i.qty,0);
       try{await applyStock(st.items.map(i=>({pid:i.pid,color:i.color,delta:i.qty})),'استلام'+(sup?' من '+sup.name:''));logInv('📦 سجّل استلام مخزون'+(sup?' من '+sup.name:'')+' ('+st.items.length+' صنف)');
-        await db.collection('purchases').add({ts:Date.now(),supplierId:sup?sup.id:'',supplierName:sup?sup.name:'',items:st.items,total,priced:st.items.every(i=>i.unitCost>0),note:note.value.trim(),by:S.name||''});
+        await db.collection('purchases').add({ts:Date.now(),supplierId:sup?sup.id:'',supplierName:sup?sup.name:'',items:st.items,total,priced:st.items.every(i=>i.unitCost>0),note:note.value.trim(),by:S.name||'',fabPending:true});
         st.items=[];note.value='';drawItems();toast('تم تسجيل الاستلام وإضافته إلى المخزون')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}},'تسجيل الاستلام')));
   function drawList(){
     const keepSup=supSel.value;
@@ -1099,7 +1099,7 @@ function viewReceipts(){
       h('div',{},(p.items||[]).map(i=>i.name+' '+i.color+' ×'+i.qty).join('، ')||('فاتورة: '+(p.note||''))),
       S.role==='owner'?h('div',{},p.total?('إجمالي '+egp(p.total)):h('span',{class:'pill warn'},'يحتاج تسعيرًا')):null,
       S.role==='owner'&&!p.total?h('div',{class:'row'},(()=>{const t=h('input',{type:'number',min:0,placeholder:'إجمالي الفاتورة','aria-label':'إجمالي الفاتورة'});return[t,h('button',{class:'btn small',type:'button',onclick:()=>{const v=Number(t.value);if(v)db.doc('purchases/'+p.id).update({total:v,priced:true})}},'حفظ')]})()):null,
-      S.role==='owner'?h('div',{class:'row'},confirmBtn('حذف الاستلام وعكس المخزون',async()=>{try{if((p.items||[]).length&&!p.noStock)await applyStock(p.items.map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'حذف استلام'+(p.supplierName?' من '+p.supplierName:''));await db.doc('purchases/'+p.id).delete();toast('تم حذف الاستلام وخصم كمياته من المخزون')}catch(e){toast('تعذّر الحذف: '+(e.message||e.code))}},'btn small danger','delp'+p.id)):null))):empty('لا توجد استلامات بعد.'));
+      S.role==='owner'?h('div',{class:'row'},confirmBtn('حذف الاستلام وعكس المخزون',async()=>{try{if((p.items||[]).length&&!p.noStock)await applyStock(p.items.map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'حذف استلام'+(p.supplierName?' من '+p.supplierName:''));if(p.fabDone)await fabSync(p.id,[],'');await db.doc('purchases/'+p.id).delete();toast('تم حذف الاستلام وخصم كمياته من المخزون'+(p.fabDone?' ورجّع القماش':''))}catch(e){toast('تعذّر الحذف: '+(e.message||e.code))}},'btn small danger','delp'+p.id)):null))):empty('لا توجد استلامات بعد.'));
   }
 
   /* شغل برة تحت التسليم */
@@ -1252,7 +1252,7 @@ function viewSuppliers(){
         const rows2=items.map(i=>{const q=h('input',{type:'number',min:0,value:i.qty,style:'width:70px','aria-label':'العدد'}),p=h('input',{type:'number',min:0,value:i.unitCost||'',style:'width:90px','aria-label':'سعر القطعة'});q.addEventListener('input',()=>{i.qty=Math.max(0,Number(q.value)||0);upd()});p.addEventListener('input',()=>{i.unitCost=Number(p.value)||0;upd()});return h('tr',{},h('td',{class:'name'},(i.name||'')+(i.color?' · '+i.color:'')),h('td',{},q),h('td',{},p))});
         const doSave=async()=>{const c=delta(),allP=items.every(i=>(i.unitCost||0)>0),total=allP?sm2():(d.total||0);
           try{if(c.length)await applyStock(c.map(x=>({pid:x.pid,color:x.color,delta:x.delta})),'تعديل فاتورة '+(d.supplierName||''));
-            await db.doc('purchases/'+d.id).update({items:items.map(i=>({...i})),total,priced:allP?true:!!d.priced,editedAt:Date.now(),editedBy:S.name||''});toast('اتعدّلت الفاتورة'+(c.length?' واتعدّل المخزن':''))}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}};
+            await db.doc('purchases/'+d.id).update({items:items.map(i=>({...i})),total,priced:allP?true:!!d.priced,editedAt:Date.now(),editedBy:S.name||''});if(d.fabDone&&c.length)await fabSync(d.id,fabPlan(items).cuts,'');toast('اتعدّلت الفاتورة'+(c.length?' واتعدّل المخزن'+(d.fabDone?' والقماش':''):''))}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}};
         upd();box.replaceChildren(h('p',{class:'muted',style:'margin:6px 0'},'عدّلي العدد أو سعر القطعة. المخزن بيتعدّل بنفس فرق العدد، وإجمالي الفاتورة بيتحسب تلقائي.'),
           h('div',{class:'tablewrap'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'العدد'),h('th',{},'سعر القطعة'))),h('tbody',{},rows2))),
           h('p',{style:'margin:6px 0 0'},'الإجمالي الجديد: ',tot),dl,
@@ -2084,7 +2084,7 @@ function render0(){
   const ae=document.activeElement,isIn=ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox'&&ae.type!=='radio'&&ae.type!=='file',
     key=isIn?(ae.id?'#'+CSS.escape(ae.id):ae.getAttribute('aria-label')?'[aria-label="'+ae.getAttribute('aria-label').replace(/"/g,'\\"')+'"]':ae.placeholder?'[placeholder="'+ae.placeholder.replace(/"/g,'\\"')+'"]':''):'',
     val=isIn?ae.value:'',sp=isIn&&ae.selectionStart!=null?ae.selectionStart:null,ep=isIn&&ae.selectionEnd!=null?ae.selectionEnd:null,inMain=isIn&&!!ae.closest('#main');
-  applyOrdVis();drawNotice();if(S.tab&&S.views[S.tab])S.views[S.tab].refresh();drawAlerts();autoSal();autoRent();
+  applyOrdVis();drawNotice();if(S.tab&&S.views[S.tab])S.views[S.tab].refresh();drawAlerts();autoSal();autoRent();autoFab();
   if(isIn&&key&&inMain&&document.activeElement!==ae){try{const n=document.querySelector('#main '+key);if(n&&n!==ae&&n.tagName===ae.tagName){if(n.value!==val&&!n.value)n.value=val;n.focus();if(sp!=null)n.setSelectionRange(sp,ep)}}catch(e){}}
 }
 let _rt=0;function render(){clearTimeout(_rt);_rt=setTimeout(render0,150)}
@@ -2118,6 +2118,31 @@ function endPreview(){
   if(!S.preview)return;db=_realDb;S.preview=null;S.role='owner';S.deputy=false;S.name=_pvSave.name;S.views={};const b=document.getElementById('pvbar');if(b)b.remove();enter();showTab('home');
 }
 /* ---------- قفل اليوم ---------- */
+function fabPlan(items){const cuts=[],missing=[];(items||[]).forEach(i=>{const sh=(S.costs||[]).find(x=>x.pid===i.pid),fl=sh&&(sh.fab||[]).filter(l=>l.asset&&Number(l.meters)>0);
+  if(!fl||!fl.length){if(!missing.includes(i.name))missing.push(i.name);return}
+  fl.forEach(l=>{const a=S.assets.find(x=>x.id===l.asset);if(!a){if(!missing.includes(i.name))missing.push(i.name);return}cuts.push({asset:a.id,pid:i.pid,model:i.name,pieces:i.qty||0,m:Number(l.meters),meters:(i.qty||0)*Number(l.meters)})})});return{cuts,missing}}
+async function fabSync(ref,newCuts,who){
+  const aids=new Set([...S.assets.filter(a=>(a.cuts||[]).some(c=>c.ref===ref)).map(a=>a.id),...newCuts.map(c=>c.asset)]);let tot=0;
+  for(const id of aids){const a=S.assets.find(x=>x.id===id);if(!a)continue;
+    const old=(a.cuts||[]).filter(c=>c.ref===ref),keep=(a.cuts||[]).filter(c=>c.ref!==ref),metered=a.meters!=null;
+    let meters=metered?a.meters+old.reduce((t,c)=>t+(c.meters||0),0):0,value=metered?0:(a.value||0)+old.reduce((t,c)=>t+(c.value||0),0);const add=[];
+    for(const c of newCuts.filter(c=>c.asset===id)){
+      if(metered){const use=Math.min(c.meters,Math.max(0,meters));meters-=use;tot+=use;add.push({ts:Date.now(),pieces:c.pieces,m:c.m,price:a.ppm,value:Math.round(use*(a.ppm||0)),meters:use,model:c.model,pid:c.pid,note:'تلقائي من استلام',by:who||'',auto:true,ref,short:Math.round((c.meters-use)*100)/100})}
+      else{const val=Math.round(c.meters*(a.ppm||0));value=Math.max(0,value-val);tot+=c.meters;add.push({ts:Date.now(),pieces:c.pieces,m:c.m,price:a.ppm,value:val,model:c.model,pid:c.pid,note:'تلقائي من استلام',by:who||'',auto:true,ref})}}
+    await db.doc('assets/'+id).update(metered?{meters,value:Math.round(meters*(a.ppm||0)),cuts:[...keep,...add],ts:Date.now()}:{value,cuts:[...keep,...add],ts:Date.now()})}
+  return tot}
+let _fabBusy=false;
+async function autoFab(){
+  if(_fabBusy||S.role!=='owner'||S.deputy||!(S._ld&&S._ld.assets&&S._ld.purchases))return;
+  const todo=(S.purchases||[]).filter(p=>p.fabPending&&!p.fabDone&&(p.items||[]).length);if(!todo.length)return;
+  _fabBusy=true;
+  try{for(const p of todo){const plan=fabPlan(p.items);
+    await db.doc('purchases/'+p.id).update({fabPending:false,fabDone:true,fabAt:Date.now(),fabMissing:plan.missing});
+    try{const m=await fabSync(p.id,plan.cuts,'تلقائي');toast('🧵 اتخصم قماش تلقائي من الاستلام: '+dec(m)+' م'+(plan.missing.length?' · مفيش ورقة تكلفة لـ: '+plan.missing.join('، '):''))}
+    catch(e){await db.doc('purchases/'+p.id).update({fabPending:true,fabDone:false}).catch(()=>{});throw e}}}
+  catch(e){toast('تعذّر خصم القماش تلقائيًا: '+(e.message||e.code))}
+  finally{_fabBusy=false}
+}
 const dkK=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const ordClose=()=>{const f=(S.flags||[]).find(x=>x.id==='ordClose');return f&&f.upTo?f.upTo:''};
 const addDay=(k,n)=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+n);return dkK(d.getTime())};
