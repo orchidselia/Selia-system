@@ -37,6 +37,16 @@ body.newui .dayhead{border-radius:14px;border-inline-start-width:6px;box-shadow:
 body.newui .order{border-radius:20px;border:1px solid var(--line);background:var(--bg);box-shadow:0 6px 18px rgba(20,20,20,.07);padding:14px;margin-top:12px;gap:8px}
 body.newui .order[class*=st-]{border-inline-start-width:6px}
 body.newui .order header{font-size:1.08rem;align-items:center}
+body.newui .order.ocoll{padding:0;overflow:hidden}
+body.newui .order.ocoll>summary{list-style:none;cursor:pointer;padding:12px 14px;display:block}
+body.newui .order.ocoll>summary::-webkit-details-marker{display:none}
+body.newui .order.ocoll>summary header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+body.newui .order.ocoll>summary::after{content:'▾';float:left;color:var(--gold);margin-top:-26px;font-size:1rem}
+body.newui .order.ocoll[open]>summary::after{content:'▴'}
+body.newui .order.ocoll>*:not(summary){margin-inline:14px}
+body.newui .order.ocoll>*:last-child{margin-bottom:14px}
+.onum{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:50%;background:var(--gold);color:#141414;font-weight:800;font-size:.9rem;margin-inline-end:8px}
+
 body.newui .order header .pill{font-size:.82rem;padding:3px 12px;border-radius:999px}
 body.newui .kvs{border-top:0;display:grid;gap:6px}
 body.newui .kv{grid-template-columns:70px 1fr;padding:8px 10px;border:0;background:var(--surface);border-radius:12px}
@@ -486,6 +496,8 @@ function gxNode(n){
   for(const a of['placeholder','aria-label','title']){if(n.hasAttribute(a)){const v=n.getAttribute(a),r=mascT(v);if(r!==v)n.setAttribute(a,r)}}
   n.childNodes.forEach(gxNode)}
 (function(){try{new MutationObserver(ms=>{if(S.role!=='office')return;for(const m of ms){if(m.type==='characterData')gxNode(m.target);else m.addedNodes.forEach(gxNode)}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true})}catch(e){}})();
+const OORD_OPEN=new Set();
+function collapseCard(o,card){const hd=card.firstElementChild,det=document.createElement('details');det.className=card.className+' ocoll';const sm=document.createElement('summary');sm.append(hd);det.append(sm);while(card.firstChild)det.append(card.firstChild);det.open=OORD_OPEN.has(o.id);det.addEventListener('toggle',()=>{det.open?OORD_OPEN.add(o.id):OORD_OPEN.delete(o.id)});return det}
 function officeWelcome(){
   if(S.role!=='office'||document.getElementById('offwel'))return;
   const conf=S.orders.filter(o=>o.status==='confirmed'),canc=S.orders.filter(o=>o.status==='cancelled');
@@ -979,8 +991,8 @@ function viewOrders(){
       if((S.role==='office'||S.role==='warehouse'||isOwnerFull())&&o.itemsEdited&&!o.itemsEditSeen)acts.append(h('button',{class:'btn small',type:'button',onclick:async()=>{try{await db.doc('orders/'+o.id).update({itemsEditSeen:true,itemsEditSeenBy:S.name||ROLES[S.role]||'',itemsEditSeenAt:Date.now()});toast('تمام، اتعلّم إنك شفتي التعديل')}catch(e){toast('تعذّر الحفظ')}}},'👀 شفت التعديل'));
       if((S.role==='office'||isOwnerFull())&&o.priceEdited&&!o.priceSeen)acts.append(h('button',{class:'btn small',type:'button',onclick:async()=>{try{await db.doc('orders/'+o.id).update({priceSeen:true,priceSeenBy:S.name||ROLES[S.role]||'',priceSeenAt:Date.now()});toast('تمام، اتعلّم إنك شفتيه')}catch(e){toast('تعذّر الحفظ')}}},'👀 شفت تعديل السعر'));
       acts.append(h('button',{class:'btn ghost small',type:'button',onclick:()=>copyText(orderText(o))},'نسخ الطلب'));if(S.role==='owner'&&o.credit&&(o.status==='shipped'||o.status==='delivered')&&(o.paid||0)<orderTotal(o))acts.append(h('button',{class:'btn small',type:'button',onclick:()=>db.doc('orders/'+o.id).update({paid:orderTotal(o)}).then(()=>toast('تم تسجيل استلام مبلغ الآجل'))},'تم استلام مبلغ الآجل'));if(S.role==='owner'||((S.role==='orders'||S.role==='review')&&['new','pending','confirmed','cancelled'].includes(o.status)&&!o.deducted&&!o.prepaidIn))acts.append(confirmBtn('حذف الطلب',()=>db.doc('orders/'+o.id).delete().then(()=>toast('اتحذف الطلب')),'btn ghost small','del'+o.id));
-      return h('div',{class:'order st-'+o.status+(o.status==='pending'?' pend':'')},
-        h('header',{},h('span',{},h('b',{style:'color:var(--gold)'},'#'+fmt(numOf[o.id]||0)),'  '+(o.customer||'—')),h('span',{},o.wholesale?h('span',{class:'pill',style:'margin-inline-end:6px'},'جملة'):null,o.credit?h('span',{class:'pill warn',style:'margin-inline-end:6px'},'آجل'):null,o.priceEdited&&!o.priceSeen?h('span',{class:'pill bad',style:'margin-inline-end:6px'},'⚠️ السعر اتعدّل'):null,o.itemsEdited&&!o.itemsEditSeen?h('span',{class:'pill bad',style:'margin-inline-end:6px'},'✏️ الأوردر اتعدّل'):null,o.retFlag&&o.status==='shipped'?h('span',{class:'pill bad',style:'margin-inline-end:6px'},'🚩 اتلغى وهو في الشحن'):null,o.status==='cancelled'?h('span',{class:'pill',style:'margin-inline-end:6px'},o.shippedAt?'ملغي بعد الشحن':'ملغي قبل الشحن'):null,o.exchange?h('span',{class:'pill warn',style:'margin-inline-end:6px'},'🔁 استبدال'):o.prepaid?h('span',{class:'pill good',style:'margin-inline-end:6px'},'💳 مدفوع'):null,h('span',{class:'pill ps-'+o.status+' '+STCLASS[o.status]},STATUS[o.status]),o.status==='pending'&&pst.ready.has(o.id)?h('span',{class:'pill good',style:'margin-inline-start:6px'},'جاهز للشحن'):null)),
+      return collapseCard(o,h('div',{class:'order st-'+o.status+(o.status==='pending'?' pend':'')},
+        h('header',{},h('span',{},h('span',{class:'onum'},fmt(numOf[o.id]||0)),(o.customer||'—')),h('span',{},o.wholesale?h('span',{class:'pill',style:'margin-inline-end:6px'},'جملة'):null,o.credit?h('span',{class:'pill warn',style:'margin-inline-end:6px'},'آجل'):null,o.priceEdited&&!o.priceSeen?h('span',{class:'pill bad',style:'margin-inline-end:6px'},'⚠️ السعر اتعدّل'):null,o.itemsEdited&&!o.itemsEditSeen?h('span',{class:'pill bad',style:'margin-inline-end:6px'},'✏️ الأوردر اتعدّل'):null,o.retFlag&&o.status==='shipped'?h('span',{class:'pill bad',style:'margin-inline-end:6px'},'🚩 اتلغى وهو في الشحن'):null,o.status==='cancelled'?h('span',{class:'pill',style:'margin-inline-end:6px'},o.shippedAt?'ملغي بعد الشحن':'ملغي قبل الشحن'):null,o.exchange?h('span',{class:'pill warn',style:'margin-inline-end:6px'},'🔁 استبدال'):o.prepaid?h('span',{class:'pill good',style:'margin-inline-end:6px'},'💳 مدفوع'):null,h('span',{class:'pill ps-'+o.status+' '+STCLASS[o.status]},STATUS[o.status]),o.status==='pending'&&pst.ready.has(o.id)?h('span',{class:'pill good',style:'margin-inline-start:6px'},'جاهز للشحن'):null)),
         h('div',{class:'kvs'},
           kv('الفون',h('span',{},h('a',{class:'wa',href:wa,target:'_blank',rel:'noopener'},o.phone),'  ',h('button',{class:'cpy',type:'button','aria-label':'نسخ الرقم',onclick:async()=>{const t=document.createElement('textarea');t.value=String(o.phone||'');t.style.cssText='position:fixed;opacity:0;top:0';document.body.append(t);await copyText(t.value,t);t.remove()}},'📋 نسخ'))),
           kv('العنوان',[o.gov,o.addr].filter(Boolean).join(' - ')||'—'),
@@ -994,7 +1006,7 @@ function viewOrders(){
         o.priceEdited&&!o.priceSeen?h('div',{style:'background:#fde8e8;color:#b3121f;border:2px solid #d11a2a;border-radius:10px;padding:8px 10px;font-weight:800;margin-top:6px'},'⚠️ انتبهي: سعر الأوردر ده اتعدّل'+(noNums()?'، راجعي المبلغ المطلوب تحصيله قبل الشحن.':' (كان '+egp(o.priceOldTotal||0)+' وبقى '+egp(orderTotal(o)+(o.shipping||0))+')، حصّلي المبلغ الجديد.')):null,
         o.partialRet&&o.status!=='returned'?h('div',{style:'color:#c25a08;font-weight:700'},'مرتجع جزئي: '+(o.items||[]).filter(i=>i.retQty).map(i=>i.name+' '+(i.color||'')+' × '+fmt(i.retQty)).join('، ')):null,
         o.status==='pending'&&pst.missing[o.id]?h('div',{style:'color:#c25a08;font-weight:700'},'بانتظار التوفر: '+pst.missing[o.id].join('، ')):null,
-        o.status==='returned'?h('div',{class:'muted'},o.retShip==='refused'?'المرتجع: العميلة رفضت تدفع الشحن — خسارة شحن '+egp(o.shipping):o.retShip==='paid'?'المرتجع: العميلة دفعت الشحن':o.retShip==='unreach'?'المرتجع: لم يُستدل على العميلة (لم تردّ أو ألغت) — بدون خسارة شحن':'المرتجع: لم يُحدَّد الشحن بعد'):null,acts);
+        o.status==='returned'?h('div',{class:'muted'},o.retShip==='refused'?'المرتجع: العميلة رفضت تدفع الشحن — خسارة شحن '+egp(o.shipping):o.retShip==='paid'?'المرتجع: العميلة دفعت الشحن':o.retShip==='unreach'?'المرتجع: لم يُستدل على العميلة (لم تردّ أو ألغت) — بدون خسارة شحن':'المرتجع: لم يُحدَّد الشحن بعد'):null,acts));
     });
     const groups=[];a.forEach((o,ix)=>{const k=ordDay(o);let g=groups[groups.length-1];if(!g||g.k!==k){g={k,ts:new Date(k+'T12:00:00').getTime(),os:[],cs:[]};groups.push(g)}g.os.push(o);g.cs.push(cards[ix])});
     const todayK=curOrdDay(),yestK=addDay(todayK,-1);
