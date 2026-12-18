@@ -57,11 +57,12 @@ body.newui .order .row select{min-height:40px}
 body.newui .chips button{border-radius:999px;padding:7px 14px;font-weight:700}
 body.newui .ordbar input[type=search]{border-radius:999px;padding-inline:16px}
 .dwrap{position:relative;display:inline-flex;align-items:center;min-width:120px;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);box-sizing:border-box;vertical-align:middle}
-.dwrap input[type=date]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;cursor:pointer}
-.dwrap .dtxt{pointer-events:none;direction:ltr;font-size:.92rem;font-variant-numeric:tabular-nums}
+.dwrap{overflow:hidden}
+.dwrap input[type=date]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;min-height:0!important;opacity:0!important;margin:0!important;padding:0!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;cursor:pointer}
+.dwrap .dtxt{pointer-events:none;direction:ltr;font-size:.9rem;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;width:100%;text-align:center}
 .dwrap .dtxt.empty{color:var(--muted,#8a7a55);direction:rtl}
 label>.dwrap{display:flex;width:100%}
-body.newui .ordbar .dwrap{flex:0 0 132px;width:132px;height:36px}
+body.newui .ordbar .dwrap{flex:0 0 132px;width:132px;height:36px;padding:0 4px}body.newui .ordbar .dwrap .dtxt{font-size:.8rem}
 
 body.newui .ordh2.ordh2{margin:14px 0 6px;padding:5px 12px;font-size:.95rem;border-radius:12px;background:linear-gradient(135deg,#0e5a57,#14766f);color:#fff;border-inline-start:0;display:flex;align-items:center;gap:8px}
 body.newui .ordh2[data-ic]::before{width:24px;height:24px;background:rgba(255,255,255,.2)}
@@ -531,7 +532,7 @@ function collapseCard(o,card){const hd=card.firstElementChild,det=document.creat
 (function(){
   const fmtD=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?m[3]+'/'+m[2]+'/'+m[1]:''};
   const wrap=d=>{try{if(d.parentElement&&d.parentElement.classList.contains('dwrap'))return;d.lang='en';d.dir='ltr';const w=document.createElement('span');w.className='dwrap';const t=document.createElement('span');t.className='dtxt';d.parentNode.insertBefore(w,d);w.append(t,d);sync(w)}catch(e){}};
-  const sync=w=>{const d=w.querySelector('input'),t=w.querySelector('.dtxt');if(!d||!t)return;const v=fmtD(d.value),txt=v||'📅 اختاري اليوم';if(t.textContent!==txt)t.textContent=txt;t.classList.toggle('empty',!v)};
+  const sync=w=>{const d=w.querySelector('input'),t=w.querySelector('.dtxt');if(!d||!t)return;const v=fmtD(d.value),txt=v||'📅 اختاري';if(t.textContent!==txt)t.textContent=txt;t.classList.toggle('empty',!v)};
   const fx=n=>{try{if(n.nodeType!==1)return;if(n.matches&&n.matches('input[type=date]'))wrap(n);n.querySelectorAll&&n.querySelectorAll('input[type=date]').forEach(wrap)}catch(e){}};
   try{new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(fx))).observe(document.documentElement,{childList:true,subtree:true});fx(document.body||document.documentElement)}catch(e){}
   document.addEventListener('input',e=>{const w=e.target&&e.target.closest&&e.target.closest('.dwrap');if(w)sync(w)},true);document.addEventListener('change',e=>{const w=e.target&&e.target.closest&&e.target.closest('.dwrap');if(w)sync(w)},true);
