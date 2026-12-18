@@ -588,6 +588,14 @@ function drawAlerts(){
   if(S.role==='owner'){
     const pc=S.collections.filter(c=>c.pending).sort((x,y)=>y.ts-x.ts);
     if(pc.length){n+=pc.length;bars.push(h('div',{class:'alertbar'},h('strong',{},'توريد فلوس بانتظار تأكيدك ('+fmt(pc.length)+')'),...pc.map(c=>h('div',{class:'row'},h('span',{},egp(c.amount)+' · '+(c.note||'استلام')+(c.orders?' · '+fmt(c.orders.length)+' أوردر':'')+' · سجّله '+(c.by||'المكتب')),h('button',{class:'btn small',type:'button',onclick:async()=>{try{await db.doc('collections/'+c.id).update({pending:{__delete__:true},confirmedAt:Date.now()});if(c.orders)for(const id of c.orders)await db.doc('orders/'+id).update({settled:true,settledAt:Date.now()});toast('تم التأكيد')}catch(e){toast('تعذّر الحفظ')}}},'تأكيد وصول المبلغ'),confirmBtn('رفض',async()=>{await db.doc('collections/'+c.id).delete();toast('تم الرفض')},'btn small ghost')))))}
+    if(!S.deputy){const pn=(S.strass||[]).filter(j=>j.kind!=='pay'&&j.reviewed&&j.priceNew&&!j.priceSeen).sort((x,y)=>x.ts-y.ts);
+      if(pn.length){n+=pn.length;const msp=S.suppliers.find(x=>x.id==='sp_mina_strass');
+        bars.push(h('div',{class:'alertbar',style:'background:#fde8e8;border:2px solid #d11a2a;color:#b3121f'},h('strong',{},'🔴 أم مينا كتبت سعر جديد ('+fmt(pn.length)+')'),...pn.map(j=>{const inp=h('input',{type:'number',step:'any',value:j.unitPrice,style:'width:90px','aria-label':'السعر'});
+          const done=async(price)=>{try{const tot=price*j.qty;if(price!==j.unitPrice){await db.doc('purchases/pur_strass_'+j.id).update({items:[{pid:j.pid,name:j.name,color:j.note||'',qty:j.qty,unitCost:price}],total:tot});}
+            await db.doc('strass/'+j.id).update({unitPrice:price,amount:tot,priceSeen:true,priceSeenAt:Date.now(),...(price!==j.unitPrice?{priceEdited:true,oldUnitPrice:j.unitPrice}:{})});
+            const pl=((msp&&msp.priceList)||[]).filter(x=>x.pid!==j.pid).concat([{pid:j.pid,name:j.name,price}]);await db.doc('suppliers/sp_mina_strass').update({priceList:pl});toast('تم: السعر اتحفظ في قايمتها'+(price!==j.unitPrice?' والحساب اتعدّل':''))}catch(e){toast('تعذّر الحفظ')}};
+          return h('div',{class:'row'},h('span',{},j.name+(j.note?' ('+j.note+')':'')+' × '+fmt(j.qty)+' · سعر الاستراس: '),inp,h('span',{},' ج'),
+            h('button',{class:'btn small',type:'button',onclick:()=>{const v=Number(inp.value);if(!(v>0)){toast('اكتبي سعر صحيح');return}done(v)}},'تمام (وأضيفه لقايمتها)'))})))}}
     if(!S.deputy){const sj=(S.strass||[]).filter(j=>j.kind!=='pay'&&!j.reviewed).sort((x,y)=>x.ts-y.ts);
       if(sj.length){n+=sj.length;const msp=S.suppliers.find(x=>x.id==='sp_mina_strass');const prOf=pid=>{const e=((msp&&msp.priceList)||[]).find(x=>x.pid===pid);return e?Number(e.price)||0:0};
         bars.push(h('div',{class:'alertbar'},h('strong',{},'شغل أم مينا بانتظار مراجعتك ('+fmt(sj.length)+')'),...sj.map(j=>{if(!j.pid){const ps=h('select',{style:'max-width:200px'},h('option',{value:''},'اختاري موديل من المخزن'),...S.products.filter(x=>x.status!=='D').sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(x=>h('option',{value:x.id},x.name)));
@@ -2022,20 +2030,30 @@ function viewStrass(){
   const sel=h('select',{id:'sx-prod','aria-label':'الموديل',style:'max-width:100%'});
   const qty=h('input',{id:'sx-qty',type:'number',min:1,value:1,style:'width:90px','aria-label':'العدد'});
   const note=h('input',{id:'sx-note',placeholder:'اللون أو أي ملاحظة (اختياري)','aria-label':'ملاحظة'});
-  const fill=()=>{const t=q.value.trim().toLowerCase();const cur=sel.value;sel.replaceChildren(...S.products.filter(p=>p.status!=='D'&&hit(p,t)).sort((x,y)=>{const sx=norm(x.name+' '+(AR[x.name]||'')).startsWith(norm(t))?0:1,sy=norm(y.name+' '+(AR[y.name]||'')).startsWith(norm(t))?0:1;return sx-sy}).map(p=>h('option',{value:p.id},p.name+(AR[p.name]?' ('+AR[p.name]+')':''))));if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur};
-  q.addEventListener('input',fill);
-  const newName=h('input',{id:'sx-new',placeholder:'اكتبي اسمه هنا بدل الاختيار','aria-label':'موديل جديد'});
+  const fill=()=>{const t=q.value.trim().toLowerCase();const cur=sel.value;sel.replaceChildren(...S.products.filter(p=>p.status!=='D'&&['Abaya','Shawl','Winter'].includes(p.type)&&hit(p,t)).sort((x,y)=>{const sx=norm(x.name+' '+(AR[x.name]||'')).startsWith(norm(t))?0:1,sy=norm(y.name+' '+(AR[y.name]||'')).startsWith(norm(t))?0:1;return sx-sy}).map(p=>h('option',{value:p.id},p.name+(AR[p.name]?' ('+AR[p.name]+')':''))));if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur};
+  const priceIn=h('input',{id:'sx-price',type:'number',min:0,step:'any',inputmode:'decimal','aria-label':'سعر الاستراس للقطعة'}),priceLbl=h('label',{style:'flex:1;min-width:150px;display:none'},'سعر الاستراس للقطعة (مطلوب)',priceIn),priceInfo=h('div',{class:'muted',style:'margin-top:6px;font-weight:700'});
+  const unitFor=()=>{const p=S.products.find(x=>x.id===sel.value);return p?supPrice('sp_mina_strass',p):0};
+  const updPrice=()=>{if(newName.value.trim()){priceLbl.style.display='none';priceInfo.textContent='موديل جديد: هيوصلني الأول وأحدد سعره.';return}const u=unitFor();if(u>0){priceLbl.style.display='none';priceInfo.textContent='سعر الاستراس: '+egp(u)+' للقطعة'}else{priceLbl.style.display='';priceInfo.textContent='الموديل ده ملوش سعر. اكتبي سعر الاستراس للقطعة.'}};
+  q.addEventListener('input',()=>{fill();updPrice()});sel.addEventListener('change',updPrice);
+  const newName=h('input',{id:'sx-new',placeholder:'اكتبي اسمه هنا بدل الاختيار','aria-label':'موديل جديد'});newName.addEventListener('input',updPrice);
   const sumBox=h('div'),listBox=h('div');
   async function addJob(){
     const nn=newName.value.trim();const p=nn?null:S.products.find(x=>x.id===sel.value);const n=Math.floor(Number(qty.value));
     if(!p&&!nn){toast('اختاري الموديل أو اكتبي اسم موديل جديد');return}if(!(n>0)){toast('اكتبي العدد');return}
-    try{await db.collection('strass').add({ts:Date.now(),pid:p?p.id:'',newModel:!p,name:p?p.name:nn,qty:n,note:note.value.trim(),status:'ready',by:S.name||'',byId:S.uid||'',reviewed:false});qty.value=1;note.value='';newName.value='';toast('تم التسجيل: '+(p?p.name:nn)+' × '+n)}catch(e){toast('تعذّر الحفظ')}
+    try{
+      if(p){
+        let unit=supPrice('sp_mina_strass',p),mine=false;if(!(unit>0)){unit=Number(priceIn.value);mine=true;if(!(unit>0)){toast('اكتبي سعر الاستراس للقطعة');return}}
+        const id='j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),tot=unit*n,msp=S.suppliers.find(x=>x.id==='sp_mina_strass');
+        await db.doc('purchases/pur_strass_'+id).set({ts:Date.now(),supplierId:'sp_mina_strass',supplierName:(msp&&msp.name)||'أم مينا',items:[{pid:p.id,name:p.name,color:note.value.trim(),qty:n,unitCost:unit}],total:tot,priced:true,noStock:true,autoStrass:true,note:'شغل أم مينا (تلقائي)',by:S.name||''});
+        await db.doc('strass/'+id).set({ts:Date.now(),pid:p.id,newModel:false,name:p.name,qty:n,note:note.value.trim(),status:'ready',by:S.name||'',byId:S.uid||'',reviewed:true,reviewedAt:Date.now(),auto:true,unitPrice:unit,amount:tot,priceNew:mine,priceSeen:!mine});
+        qty.value=1;note.value='';newName.value='';priceIn.value='';updPrice();toast('تم التسجيل: '+p.name+' × '+n+' = '+egp(tot));return}
+      await db.collection('strass').add({ts:Date.now(),pid:'',newModel:true,name:nn,qty:n,note:note.value.trim(),status:'ready',by:S.name||'',byId:S.uid||'',reviewed:false});qty.value=1;note.value='';newName.value='';priceIn.value='';updPrice();toast('تم التسجيل: '+(p?p.name:nn)+' × '+n)}catch(e){toast('تعذّر الحفظ')}
   }
   const form=h('div',{class:'card',style:'border-color:var(--gold)'},h('strong',{},'شغل جاهز عندي'),
     h('p',{class:'muted',style:'margin:6px 0 0'},'اختاري الموديل واكتبي العدد، ثم اضغطي "جاهز عندي". لما تسلّميه اضغطي "تم التسليم" من القائمة تحت.'),
-    h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:1;min-width:160px'},'بحث',q),h('label',{style:'flex:2;min-width:200px'},'الموديل',sel),h('label',{style:'flex:2;min-width:200px'},'🆕 موديل جديد (مش في القايمة)',newName),h('label',{},'العدد',qty),h('label',{style:'flex:1;min-width:160px'},'ملاحظة',note),h('button',{class:'btn',type:'button',onclick:addJob},'جاهز عندي')));
+    h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:1;min-width:160px'},'بحث',q),h('label',{style:'flex:2;min-width:200px'},'الموديل',sel),h('label',{style:'flex:2;min-width:200px'},'🆕 موديل جديد (مش في القايمة)',newName),h('label',{},'العدد',qty),priceLbl,h('label',{style:'flex:1;min-width:160px'},'ملاحظة',note),h('button',{class:'btn',type:'button',onclick:addJob},'جاهز عندي')),priceInfo);
   function draw(){
-    if(!sel.options.length)fill();drawAcct();
+    if(!sel.options.length)fill();updPrice();drawAcct();
     const a=S.strass.filter(j=>j.kind!=='pay').sort((x,y)=>y.ts-x.ts).slice(0,200);
     const sum=st=>a.filter(j=>j.status===st).reduce((s,j)=>s+(j.qty||0),0);
     sumBox.replaceChildren(h('div',{class:'row',style:'margin-top:10px'},
@@ -2043,10 +2061,10 @@ function viewStrass(){
       h('div',{class:'card',style:'flex:1;min-width:140px;border-top:3px solid var(--good)'},h('div',{class:'muted'},'تم تسليمه'),h('strong',{style:'font-size:1.4rem'},fmt(sum('delivered'))+' قطعة'))));
     listBox.replaceChildren(a.length?h('div',{},a.map(j=>h('div',{class:'order st-'+(j.status==='delivered'?'delivered':'pending')},
       h('header',{},h('span',{},h('b',{},(j.newModel&&!j.pid?'🆕 ':'')+j.name),'  × '+fmt(j.qty)+(j.note?' · '+j.note:'')),h('span',{class:'pill '+(j.status==='delivered'?'good':'orange')},j.status==='delivered'?'تم التسليم':'جاهز عندي')),
-      h('div',{class:'muted',style:'font-size:.85rem'},new Date(j.ts).toLocaleDateString('ar-EG',{day:'numeric',month:'long'})+' · '+(j.reviewed?'✓ تمت مراجعتها':'بانتظار المراجعة')),
+      h('div',{class:'muted',style:'font-size:.85rem'},new Date(j.ts).toLocaleDateString('ar-EG',{day:'numeric',month:'long'})+' · '+(j.auto?egp(j.unitPrice||0)+' × '+fmt(j.qty)+' = '+egp(j.amount||0):(j.reviewed?'✓ تمت مراجعتها':'بانتظار المراجعة'))),
       h('div',{class:'row'},
         j.status!=='delivered'?h('button',{class:'btn small',type:'button',onclick:async()=>{try{await db.doc('strass/'+j.id).update({status:'delivered',deliveredAt:Date.now()});toast('تم تسجيل التسليم')}catch(e){toast('تعذّر الحفظ')}}},'تم التسليم'):null,
-        !j.reviewed?confirmBtn('حذف',async()=>{try{await db.doc('strass/'+j.id).delete();toast('تم الحذف')}catch(e){toast('تعذّر الحذف')}},'btn small ghost','dx'+j.id):null)))):empty('لا يوجد شغل مسجّل بعد.'));
+        (!j.reviewed||(j.auto&&j.status!=='delivered'&&Date.now()-j.ts<30*60*1000))?confirmBtn('حذف',async()=>{try{if(j.auto)await db.doc('purchases/pur_strass_'+j.id).delete();await db.doc('strass/'+j.id).delete();toast('تم الحذف')}catch(e){toast('تعذّر الحذف')}},'btn small ghost','dx'+j.id):null)))):empty('لا يوجد شغل مسجّل بعد.'));
   }
   const acctBox=h('div');
   function drawAcct(){
