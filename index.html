@@ -1222,9 +1222,15 @@ function viewSuppliers(){
     const totB=sum(buys,p=>p.total),totP=sum(pays,p=>p.amount),bal=totB-totP;
     const wk=weekStart(Date.now());
     const subBar=h('div',{class:'chips'},[['acct','كشف الحساب'],['inv','فاتورة جديدة'],['out','➕ حاجة من بره المخزن'],['pay','دفعة'],...(canMoney()?[['price','أسعار المورد']]:[])].map(([k,v])=>h('button',{type:'button','aria-pressed':String(st.sub===k),onclick:()=>{st.sub=k;if(k==='inv')ivSel.replaceChildren();drawDetail()}},v)));
+    const invView=m=>{if(m.k!=='b'||!(m.d.items||[]).length)return null;const it=m.d.items,sm=it.reduce((x,i)=>x+(i.unitCost||0)*(i.qty||0),0);
+      return h('details',{style:'margin-top:6px'},h('summary',{style:'cursor:pointer;font-weight:700'},'👁️ عرض الفاتورة بالأسعار'),
+        h('div',{class:'tablewrap'},h('table',{},h('thead',{},h('tr',{},h('th',{},'الصنف'),h('th',{},'اللون'),h('th',{},'العدد'),h('th',{},'سعر القطعة'),h('th',{},'الإجمالي'))),
+          h('tbody',{},it.map(i=>h('tr',{},h('td',{class:'name'},i.name||''),h('td',{},i.color||'—'),h('td',{},fmt(i.qty||0)),h('td',{},i.unitCost?egp(i.unitCost):h('span',{class:'pill warn'},'بدون سعر')),h('td',{},i.unitCost?egp(i.unitCost*(i.qty||0)):'—')))))),
+        h('p',{style:'margin:6px 0 0;font-weight:700'},'إجمالي الأصناف: '+egp(sm)+' · '+fmt(it.reduce((x,i)=>x+(i.qty||0),0))+' قطعة'),
+        m.d.total&&Math.abs(m.d.total-sm)>0.5?h('p',{style:'margin:4px 0 0;color:var(--bad);font-weight:700'},'⚠️ المسجّل في الحساب '+egp(m.d.total)+' ومجموع الأصناف '+egp(sm)+'. الفرق '+egp(m.d.total-sm)):null)};
     const rows=[...mv].reverse().map(m=>{
       const txt=m.k==='b'?((m.d.items||[]).map(i=>i.name+' '+i.color+' ×'+i.qty).join('، ')||'')+(m.d.note?((m.d.items||[]).length?' · ':'')+m.d.note:'')||'فاتورة':'دفعة'+(m.d.note?' · '+m.d.note:'');
-      return h('tr',{},h('td',{},dstr(m.ts)),h('td',{class:'name'},h('span',{class:'pill '+(m.k==='b'?'warn':'good'),style:'margin-inline-end:6px'},m.k==='b'?'فاتورة':'دفعة'),txt),
+      return h('tr',{},h('td',{},dstr(m.ts)),h('td',{class:'name'},h('span',{class:'pill '+(m.k==='b'?'warn':'good'),style:'margin-inline-end:6px'},m.k==='b'?'فاتورة':'دفعة'),txt,invView(m)),
         h('td',{},m.k==='b'?(m.d.total?fmt(m.debit):h('span',{class:'pill warn'},'بدون سعر')):''),h('td',{class:m.k==='p'?'pos':''},m.k==='p'?fmt(m.pay):''),h('td',{style:'font-weight:700'},fmt(m.run)),
         h('td',{},canMoney()?confirmBtn('حذف',()=>db.doc((m.k==='b'?'purchases/':'payments/')+m.d.id).delete().then(()=>{if(m.k!=='b')db.doc('strass/mp_'+m.d.id).delete().catch(()=>{});toast('تم الحذف')}),'btn small danger','d'+m.d.id):null))});
     detail.replaceChildren(
