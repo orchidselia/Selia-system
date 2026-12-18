@@ -2032,26 +2032,48 @@ function viewStrass(){
   const note=h('input',{id:'sx-note',placeholder:'اللون أو أي ملاحظة (اختياري)','aria-label':'ملاحظة'});
   const fill=()=>{const t=q.value.trim().toLowerCase();const cur=sel.value;sel.replaceChildren(...S.products.filter(p=>p.status!=='D'&&['Abaya','Shawl','Winter'].includes(p.type)&&hit(p,t)).sort((x,y)=>{const sx=norm(x.name+' '+(AR[x.name]||'')).startsWith(norm(t))?0:1,sy=norm(y.name+' '+(AR[y.name]||'')).startsWith(norm(t))?0:1;return sx-sy}).map(p=>h('option',{value:p.id},p.name+(AR[p.name]?' ('+AR[p.name]+')':''))));if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur};
   const priceIn=h('input',{id:'sx-price',type:'number',min:0,step:'any',inputmode:'decimal','aria-label':'سعر الاستراس للقطعة'}),priceLbl=h('label',{style:'flex:1;min-width:150px;display:none'},'سعر الاستراس للقطعة (مطلوب)',priceIn),priceInfo=h('div',{class:'muted',style:'margin-top:6px;font-weight:700'});
-  const unitFor=()=>{const p=S.products.find(x=>x.id===sel.value);return p?supPrice('sp_mina_strass',p):0};
+  const basket=[];
+  const unitFor=()=>{const p=S.products.find(x=>x.id===sel.value);if(!p)return 0;const l=basket.find(x=>x.pid===p.id&&x.typed);return l?l.unit:supPrice('sp_mina_strass',p)};
+  const newName=h('input',{id:'sx-new',placeholder:'اكتبي اسمه هنا بدل الاختيار','aria-label':'موديل جديد'});
   const updPrice=()=>{if(newName.value.trim()){priceLbl.style.display='none';priceInfo.textContent='موديل جديد: هيوصلني الأول وأحدد سعره.';return}const u=unitFor();if(u>0){priceLbl.style.display='none';priceInfo.textContent='سعر الاستراس: '+egp(u)+' للقطعة'}else{priceLbl.style.display='';priceInfo.textContent='الموديل ده ملوش سعر. اكتبي سعر الاستراس للقطعة.'}};
-  q.addEventListener('input',()=>{fill();updPrice()});sel.addEventListener('change',updPrice);
-  const newName=h('input',{id:'sx-new',placeholder:'اكتبي اسمه هنا بدل الاختيار','aria-label':'موديل جديد'});newName.addEventListener('input',updPrice);
-  const sumBox=h('div'),listBox=h('div');
-  async function addJob(){
+  q.addEventListener('input',()=>{fill();updPrice()});sel.addEventListener('change',updPrice);newName.addEventListener('input',updPrice);
+  const sumBox=h('div'),listBox=h('div'),bskBox=h('div');
+  function drawBsk(){
+    if(!basket.length){bskBox.replaceChildren();return}
+    const tot=basket.reduce((t,l)=>t+(l.unit||0)*l.n,0);
+    bskBox.replaceChildren(h('div',{class:'card',style:'margin-top:10px;border:2px solid var(--gold)'},h('strong',{},'🧾 الفاتورة اللي بتجهزيها'),
+      ...basket.map((l,i)=>h('div',{class:'row',style:'margin-top:8px;align-items:center'},h('span',{style:'flex:1'},h('b',{},l.name),l.note?' ('+l.note+')':'',' × '+fmt(l.n)+(l.unit?' × '+egp(l.unit)+' = '+egp(l.unit*l.n):' · هيتحدد سعره')),h('button',{class:'btn small ghost',type:'button','aria-label':'شيل',onclick:()=>{basket.splice(i,1);drawBsk();updPrice()}},'✕'))),
+      h('div',{style:'margin-top:10px;font-weight:800'},'الإجمالي: '+egp(tot)),
+      h('button',{class:'btn',type:'button',style:'margin-top:10px',onclick:sendInv},'✅ ابعتي الفاتورة')));
+  }
+  function addLine(){
     const nn=newName.value.trim();const p=nn?null:S.products.find(x=>x.id===sel.value);const n=Math.floor(Number(qty.value));
     if(!p&&!nn){toast('اختاري الموديل أو اكتبي اسم موديل جديد');return}if(!(n>0)){toast('اكتبي العدد');return}
-    try{
-      if(p){
-        let unit=supPrice('sp_mina_strass',p),mine=false;if(!(unit>0)){unit=Number(priceIn.value);mine=true;if(!(unit>0)){toast('اكتبي سعر الاستراس للقطعة');return}}
-        const id='j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),tot=unit*n,msp=S.suppliers.find(x=>x.id==='sp_mina_strass');
-        await db.doc('purchases/pur_strass_'+id).set({ts:Date.now(),supplierId:'sp_mina_strass',supplierName:(msp&&msp.name)||'أم مينا',items:[{pid:p.id,name:p.name,color:note.value.trim(),qty:n,unitCost:unit}],total:tot,priced:true,noStock:true,autoStrass:true,note:'شغل أم مينا (تلقائي)',by:S.name||''});
-        await db.doc('strass/'+id).set({ts:Date.now(),pid:p.id,newModel:false,name:p.name,qty:n,note:note.value.trim(),status:'ready',by:S.name||'',byId:S.uid||'',reviewed:true,reviewedAt:Date.now(),auto:true,unitPrice:unit,amount:tot,priceNew:mine,priceSeen:!mine});
-        qty.value=1;note.value='';newName.value='';priceIn.value='';updPrice();toast('تم التسجيل: '+p.name+' × '+n+' = '+egp(tot));return}
-      await db.collection('strass').add({ts:Date.now(),pid:'',newModel:true,name:nn,qty:n,note:note.value.trim(),status:'ready',by:S.name||'',byId:S.uid||'',reviewed:false});qty.value=1;note.value='';newName.value='';priceIn.value='';updPrice();toast('تم التسجيل: '+(p?p.name:nn)+' × '+n)}catch(e){toast('تعذّر الحفظ')}
+    if(p){let unit=unitFor(),typed=false;if(!(unit>0)){unit=Number(priceIn.value);typed=true;if(!(unit>0)){toast('اكتبي سعر الاستراس للقطعة');return}}
+      basket.push({pid:p.id,name:p.name,n,unit,typed,note:note.value.trim()})}
+    else basket.push({pid:'',name:nn,n,unit:0,typed:false,note:note.value.trim()});
+    qty.value=1;note.value='';newName.value='';priceIn.value='';fill();updPrice();drawBsk();
   }
-  const form=h('div',{class:'card',style:'border-color:var(--gold)'},h('strong',{},'شغل جاهز عندي'),
-    h('p',{class:'muted',style:'margin:6px 0 0'},'اختاري الموديل واكتبي العدد، ثم اضغطي "جاهز عندي". لما تسلّميه اضغطي "تم التسليم" من القائمة تحت.'),
-    h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:1;min-width:160px'},'بحث',q),h('label',{style:'flex:2;min-width:200px'},'الموديل',sel),h('label',{style:'flex:2;min-width:200px'},'🆕 موديل جديد (مش في القايمة)',newName),h('label',{},'العدد',qty),priceLbl,h('label',{style:'flex:1;min-width:160px'},'ملاحظة',note),h('button',{class:'btn',type:'button',onclick:addJob},'جاهز عندي')),priceInfo);
+  let sending=false;
+  async function sendInv(){
+    if(sending||!basket.length)return;sending=true;
+    try{
+      const msp=S.suppliers.find(x=>x.id==='sp_mina_strass'),inv='i'+Date.now().toString(36),now=Date.now();let pl=((msp&&msp.priceList)||[]).slice(),plCh=false;
+      for(const l of basket){
+        if(!l.pid){await db.collection('strass').add({ts:now,pid:'',newModel:true,name:l.name,qty:l.n,note:l.note,status:'ready',by:S.name||'',byId:S.uid||'',reviewed:false,invoice:inv});continue}
+        const id='j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),tot=l.unit*l.n;
+        await db.doc('purchases/pur_strass_'+id).set({ts:now,supplierId:'sp_mina_strass',supplierName:(msp&&msp.name)||'أم مينا',items:[{pid:l.pid,name:l.name,color:l.note,qty:l.n,unitCost:l.unit}],total:tot,priced:true,noStock:true,autoStrass:true,invoice:inv,note:'فاتورة أم مينا (تلقائي)',by:S.name||''});
+        await db.doc('strass/'+id).set({ts:now,pid:l.pid,newModel:false,name:l.name,qty:l.n,note:l.note,status:'ready',by:S.name||'',byId:S.uid||'',reviewed:true,reviewedAt:now,auto:true,invoice:inv,unitPrice:l.unit,amount:tot,priceNew:l.typed,priceSeen:!l.typed});
+        if(l.typed){pl=pl.filter(x=>x.pid!==l.pid).concat([{pid:l.pid,name:l.name,price:l.unit}]);plCh=true}
+      }
+      if(plCh)await db.doc('suppliers/sp_mina_strass').update({priceList:pl});
+      const c=basket.length;basket.length=0;drawBsk();updPrice();toast('تم إرسال الفاتورة ('+fmt(c)+' صنف)')
+    }catch(e){toast('تعذّر الحفظ')}
+    sending=false;
+  }
+  const form=h('div',{class:'card',style:'border-color:var(--gold)'},h('strong',{},'فاتورة جديدة'),
+    h('p',{class:'muted',style:'margin:6px 0 0'},'اختاري الموديل واكتبي العدد، ثم "ضيفي للفاتورة". كرري لكل موديل، وفي الآخر اضغطي "ابعتي الفاتورة" مرة واحدة.'),
+    h('div',{class:'row',style:'margin-top:10px'},h('label',{style:'flex:1;min-width:160px'},'بحث',q),h('label',{style:'flex:2;min-width:200px'},'الموديل',sel),h('label',{style:'flex:2;min-width:200px'},'🆕 موديل جديد (مش في القايمة)',newName),h('label',{},'العدد',qty),priceLbl,h('label',{style:'flex:1;min-width:160px'},'ملاحظة',note),h('button',{class:'btn',type:'button',onclick:addLine},'＋ ضيفي للفاتورة')),priceInfo,bskBox);
   function draw(){
     if(!sel.options.length)fill();updPrice();drawAcct();
     const a=S.strass.filter(j=>j.kind!=='pay').sort((x,y)=>y.ts-x.ts).slice(0,200);
