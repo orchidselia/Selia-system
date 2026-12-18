@@ -295,7 +295,7 @@ const swOf=n=>{n=String(n||'');if(SWC[n])return SWC[n];const w=n.split(/\s+/).fi
 const S={products:[],orders:[],expenses:[],fixed:[],salaries:[],moves:[],roles:[],suppliers:[],purchases:[],payments:[],collections:[],cashbox:[],staffpay:[],wip:[],strass:[],loans:[],assets:[],costs:[],flags:[],auditlog:[],uid:null,name:'',role:null,tab:null,views:{}};
 let db=null,userCap=null;
 const canMoney=()=>S.role==='owner'||S.role==='accounts';
-const MASC=[['حدّدي','حدّد'],['حددي','حدد'],['اكتبي','اكتب'],['سجّلي','سجّل'],['سجلي','سجل'],['علّمي','علّم'],['علمي','علم'],['ابحثي','ابحث'],['الصقي','الصق'],['اختاري','اختر'],['راجعي','راجع'],['أضيفي','أضف'],['اضغطي','اضغط'],['استلمتيه','استلمته'],['استلمتِه','استلمته'],['استلمتِ','استلمت'],['لكِ','لك'],['عندكِ','عندك'],['جرّبي','جرّب'],['تأكدي','تأكد'],['ادخلي','ادخل'],['بتسجلي','بتسجل'],['بتطابقي','بتطابق'],['بتعلّمي','بتعلّم'],['بتراجعي','بتراجع'],['افتحي','افتح'],['شوفي','شوف'],['إنتِ','إنت'],['تقدري','تقدر'],['تحتاجي','تحتاج'],['تعدّلي','تعدّل'],['تحذفي','تحذف'],['اطلبي','اطلب']];
+const MASC=[['حدّدي','حدّد'],['حددي','حدد'],['اكتبي','اكتب'],['سجّلي','سجّل'],['سجلي','سجل'],['علّمي','علّم'],['علمي','علم'],['ابحثي','ابحث'],['الصقي','الصق'],['اختاري','اختر'],['راجعي','راجع'],['أضيفي','أضف'],['اضغطي','اضغط'],['استلمتيه','استلمته'],['استلمتِه','استلمته'],['استلمتِ','استلمت'],['لكِ','لك'],['عندكِ','عندك'],['جرّبي','جرّب'],['تأكدي','تأكد'],['ادخلي','ادخل'],['بتسجلي','بتسجل'],['بتطابقي','بتطابق'],['بتعلّمي','بتعلّم'],['بتراجعي','بتراجع'],['افتحي','افتح'],['شوفي','شوف'],['إنتِ','إنت'],['تقدري','تقدر'],['تحتاجي','تحتاج'],['تعدّلي','تعدّل'],['تحذفي','تحذف'],['اطلبي','اطلب'],['اعتمدي','اعتمد'],['انتبهي','انتبه'],['شفتي','شفت'],['علّمتي','علّمت'],['ضيفي','ضيف'],['غيّري','غيّر'],['امسحي','امسح'],['استخدمي','استخدم'],['عدّلي','عدّل'],['ارفعي','ارفع'],['شغلي','شغّل'],['فعّلي','فعّل'],['اقفلي','اقفل'],['صفّري','صفّر'],['شيلي','شيل'],['تحصّلي','تحصّل'],['حصّلي','حصّل'],['تضغطي','تضغط'],['لتتراجعي','لتتراجع'],['تدوسي','تدوس'],['قارني','قارن'],['ألصقي','ألصق'],['شاركي','شارك'],['أرسلي','أرسل'],['حاولي','حاول'],['رجّعي','رجّع'],['سيبي','سيب'],['واكتبي','واكتب'],['واختاري','واختار'],['وعدّلي','وعدّل'],['تكوني','تكون'],['معاكي','معاك'],['ليكي','ليك'],['انتي','انت'],['بتشوفي','بتشوف'],['تعلّمي','تعلّم'],['عايزة','عايز'],['متأكدة','متأكد'],['اتأكدي','اتأكد']];
 const mascT=t=>{if(!t)return t;let r=t;for(const[a,b]of MASC)if(r.includes(a))r=r.split(a).join(b);return r};
 function toast(t){if(S.role==='office')t=mascT(t);window._lt=t;const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 const monthKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -479,6 +479,13 @@ function priceEditor(o){
     h('div',{style:'margin:10px 0'},'إجمالي الأصناف: ',tot),
     h('div',{class:'row'},h('button',{class:'btn',type:'button',onclick:save},'حفظ'),h('button',{class:'btn ghost',type:'button',onclick:close},'إلغاء')));
   document.body.append(h('div',{id:'pedit',role:'dialog','aria-modal':'true',style:'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px'},box))}
+/* صياغة المذكر لأحمد: نطبّق mascT على أي نص بيظهر بعد الرسم (زي رسائل الصبح) */
+function gxNode(n){
+  if(n.nodeType===3){const v=n.nodeValue;if(v&&v.length>2){const r=mascT(v);if(r!==v)n.nodeValue=r}return}
+  if(n.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.tagName))return;
+  for(const a of['placeholder','aria-label','title']){if(n.hasAttribute(a)){const v=n.getAttribute(a),r=mascT(v);if(r!==v)n.setAttribute(a,r)}}
+  n.childNodes.forEach(gxNode)}
+(function(){try{new MutationObserver(ms=>{if(S.role!=='office')return;for(const m of ms){if(m.type==='characterData')gxNode(m.target);else m.addedNodes.forEach(gxNode)}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true})}catch(e){}})();
 function officeWelcome(){
   if(S.role!=='office'||document.getElementById('offwel'))return;
   const conf=S.orders.filter(o=>o.status==='confirmed'),canc=S.orders.filter(o=>o.status==='cancelled');
@@ -1993,12 +2000,13 @@ function noticeEditor(nta){
     h('p',{class:'muted',style:'margin:6px 0 8px;font-size:.85rem'},'اكتبي هنا أي تنبيه، وهيظهر لكل الفريق فوق كل الصفحات لحد ما يضغطوا "تم، قرأته".'+(cur&&cur.active?' (فيه تنويه ظاهر حاليًا)':'')),nta,
     h('div',{class:'row',style:'margin-top:8px'},h('button',{class:'btn',type:'button',onclick:async()=>{const t=nta.value.trim();if(!t){toast('اكتبي التنويه أولًا');return}try{await db.doc('notices/current').set({text:t,ts:Date.now(),active:true,by:S.name||''});nta.value='';toast('تم النشر للجميع')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}},'نشر للكل')));
 }
+const WMSG_M=["إنت مهم، وحضورك بيفرق في حياة ناس كتير 💛", "خد نَفَس عميق. اللي فات عدّى، واللي جاي أخف إن شاء الله 🌿", "مش لازم تكون كامل النهارده. يكفي إنك بتحاول 🌷", "اشرب مية وابتسم، يومك لسه بدري على الحلو اللي فيه 💧", "كل شعور وحش بيعدّي، وإنت أقوى مما تفتكر 💪", "اتكلم مع حد بتحبه النهارده. السؤال الصغير بيدفّي القلب ☎️", "إنت تستاهل لحظة هدوء مع كوباية شاي أو قهوة ☕", "أنا فخورة بيك حتى لو ما حدّش قالها لك 🌟", "الحاجات الحلوة بتيجي لمّا نعمل لها مكان. افتح لها قلبك 🌸", "جسمك بيتعب علشانك. ريّحه شوية وخد بالك منه 🛋️", "الدنيا مش سباق. كل واحد ليه وقته وخطوته 🐢", "لو النهارده تقيل، خلّيه بسيط. شوية هتفرق 🌤️", "اضحك من قلبك النهارده. الضحك بيغيّر اليوم كله 😄", "فكّر نفسك بحاجة حلوة عملتها الأسبوع ده ✨", "ما تقارنش نفسك بحد. إنت حكاية لوحدك 📖", "الأمل أحلى هدية تديها لنفسك 🎁", "خلّي باقي يومك ألطف مع نفسك قبل أي حد 🤍", "النهارده فرصة جديدة تبدأ فيها من أي نقطة تحبها 🌅", "كون طيب مع نفسك زي ما بتكون مع أحبابك 🫶", "دوّر على جمال صغير في يومك: ضوء، صوت، ريحة حلوة 🌼", "ما تشيلش هموم بكرة النهارده، كفاية ما عليك 🎈", "الراحة مش رفاهية. هي جزء من الصحة 🌙", "في ناس بتحبك وبتفتكرك أكتر من ما تعرف 💌", "ربنا يوفّقك ويسهّل أمورك ويرزقك راحة البال 🤲", "كل يوم بتعدّيه هو دليل على قوتك 🌈", "افتكر إنك ما شُفتش كل الحلو اللي جاي 🌠", "خد لحظة وامدح نفسك على حاجة صغيرة 👏", "الابتسامة صدقة، وإنت أولى بيها 😊", "النهارده يوم حلو لو سمحت له 🌞", "بالراحة على نفسك. ربنا ما بيكلّف نفسًا إلا وسعها 🕊️"];
 function wcard(){
   const d=new Date(),hr=d.getHours();
   const g=hr<12?'صباح الخير ☀️':hr<17?'نهارك سعيد 🌤️':'مساء الخير 🌙';
   const day=Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);
   let hs=0;const nm=String(S.name||S.role||'');for(let i=0;i<nm.length;i++)hs=(hs*31+nm.charCodeAt(i))%9973;
-  const m=WMSG[(day*7+Math.floor(hr/3)*3+hs)%WMSG.length];
+  const L=(S.role==='office'||S.deputy)?WMSG_M:WMSG,m=L[(day*7+Math.floor(hr/3)*3+hs)%L.length];
   return h('div',{class:'wcard'},h('div',{class:'wg'},g+(S.name?' يا '+S.name:'')),h('div',{class:'wm'},m));
 }
 function viewHome(){
