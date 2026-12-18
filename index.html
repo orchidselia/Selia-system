@@ -449,11 +449,20 @@ function beep(k){
   }catch(e){}}
 let _wl=null;async function keepAwake(){try{if('wakeLock' in navigator&&!_wl&&!document.hidden){_wl=await navigator.wakeLock.request('screen');_wl.addEventListener('release',()=>{_wl=null})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(S.role==='office'||S.role==='owner'))keepAwake()});
-function itemsDiff(a,b){
-  const k=i=>(i.name||'')+(i.color?' '+i.color:''),mp=l=>{const m=new Map();(l||[]).forEach(i=>m.set(k(i),(m.get(k(i))||0)+(i.qty||0)));return m},A=mp(a),B=mp(b),out=[];
-  B.forEach((q,n)=>{const p=A.get(n)||0;if(!p)out.push('أُضيف: '+n+' × '+fmt(q));else if(q>p)out.push('زاد: '+n+' من '+fmt(p)+' لـ '+fmt(q));else if(q<p)out.push('قلّ: '+n+' من '+fmt(p)+' لـ '+fmt(q))});
-  A.forEach((q,n)=>{if(!B.has(n))out.push('اتشال: '+n+' × '+fmt(q))});
-  return out.length?{itemsEdited:true,itemsEditSummary:out.join('، '),itemsEditSeen:false,itemsEditSeenBy:null}:{}}
+function editDiff(o0,nw){
+  const k=i=>(i.name||'')+(i.color?' '+i.color:''),mp=l=>{const m=new Map();(l||[]).forEach(i=>{const e=m.get(k(i))||{q:0,p:0};e.q+=(i.qty||0);e.p=i.price;m.set(k(i),e)});return m},A=mp(o0.items),B=mp(nw.items),out=[];
+  B.forEach((e,n)=>{const p=A.get(n);if(!p)out.push('أُضيف: '+n+' × '+fmt(e.q));else{if(e.q>p.q)out.push('زاد: '+n+' من '+fmt(p.q)+' لـ '+fmt(e.q));else if(e.q<p.q)out.push('قلّ: '+n+' من '+fmt(p.q)+' لـ '+fmt(e.q));if(Number(e.p)!==Number(p.p))out.push('سعر '+n+' اتغيّر')}});
+  A.forEach((e,n)=>{if(!B.has(n))out.push('اتشال: '+n+' × '+fmt(e.q))});
+  const t=x=>String(x==null?'':x).trim();
+  if('customer' in nw&&t(o0.customer)!==t(nw.customer))out.push('الاسم اتغيّر من «'+t(o0.customer)+'» لـ «'+t(nw.customer)+'»');
+  if('phone' in nw&&t(o0.phone)!==t(nw.phone))out.push('التليفون اتغيّر');
+  if('gov' in nw&&t(o0.gov)!==t(nw.gov))out.push('المحافظة اتغيّرت');
+  if('addr' in nw&&t(o0.addr)!==t(nw.addr))out.push('العنوان اتغيّر');
+  if('note' in nw&&t(o0.note)!==t(nw.note))out.push('الملاحظات اتغيّرت');
+  if('shipping' in nw&&Number(o0.shipping||0)!==Number(nw.shipping||0))out.push('الشحن اتغيّر');
+  if(!out.length)return{};
+  const prev=o0.itemsEdited&&!o0.itemsEditSeen&&o0.itemsEditSummary?o0.itemsEditSummary+' | ':'';
+  return{itemsEdited:true,itemsEditSummary:prev+out.join('، '),itemsEditSeen:false,itemsEditSeenBy:null}}
 function priceEditor(o){
   if(document.getElementById('pedit'))return;
   const ins=(o.items||[]).map(i=>({i,e:h('input',{type:'number',min:0,value:i.price,style:'width:90px','aria-label':'سعر القطعة'})}));
@@ -925,7 +934,7 @@ function viewOrders(){
         const shippedEdit=!!(o0&&S.role==='owner'&&!S.deputy&&o0.status==='shipped');
         if(!o0||(!shippedEdit&&(!['new','pending','confirmed'].includes(o0.status)||o0.deducted))){toast('لا يمكن تعديل هذا الطلب بعد شحنه');resetForm();return}
         if(shippedEdit&&o0.deducted){const k=i=>i.pid+'|'+i.color,m=new Map();(o0.items||[]).forEach(i=>m.set(k(i),{pid:i.pid,color:i.color,delta:i.qty}));its.forEach(i=>{const e=m.get(k(i))||{pid:i.pid,color:i.color,delta:0};e.delta-=i.qty;m.set(k(i),e)});const ch=[...m.values()].filter(c=>c.delta!==0);if(ch.length){try{await applyStock(ch,'تعديل أوردر مشحون')}catch(e){toast('تعذّر تعديل المخزون: '+(e.message||e.code));return}}}
-        try{await db.doc('orders/'+st.editId).update({customer:f.customer.value.trim(),phone:f.phone.value.trim(),gov:f.gov.value,addr:f.addr.value.trim(),items:its,shipping:Number(f.ship.value)||0,note:f.note.value.trim(),...payFields(),status:shippedEdit?'shipped':(shortItems(its).length?'pending':(o0.status==='pending'?'new':o0.status)),editedBy:S.name||'',editedAt:Date.now(),...itemsDiff(o0.items,its),...fixInfo(o0,{customer:f.customer.value.trim(),phone:f.phone.value.trim(),gov:f.gov.value,addr:f.addr.value.trim(),items:its,shipping:Number(f.ship.value)||0}),...(()=>{if(!(S.role==='owner'&&!S.deputy)||!odateIn.value||odateIn.value===dkO(o0.ts))return{};const d0=new Date(o0.ts),nd=new Date(odateIn.value+'T00:00:00');nd.setHours(d0.getHours(),d0.getMinutes());return isNaN(nd)?{}:{ts:nd.getTime(),day:null}})()});resetForm();toast('تم تعديل الطلب')}catch(e){toast('تعذر الحفظ: '+(e.message||e.code))}
+        try{await db.doc('orders/'+st.editId).update({customer:f.customer.value.trim(),phone:f.phone.value.trim(),gov:f.gov.value,addr:f.addr.value.trim(),items:its,shipping:Number(f.ship.value)||0,note:f.note.value.trim(),...payFields(),status:shippedEdit?'shipped':(shortItems(its).length?'pending':(o0.status==='pending'?'new':o0.status)),editedBy:S.name||'',editedAt:Date.now(),...editDiff(o0,{customer:f.customer.value.trim(),phone:f.phone.value.trim(),gov:f.gov.value,addr:f.addr.value.trim(),note:f.note.value.trim(),shipping:Number(f.ship.value)||0,items:its}),...fixInfo(o0,{customer:f.customer.value.trim(),phone:f.phone.value.trim(),gov:f.gov.value,addr:f.addr.value.trim(),items:its,shipping:Number(f.ship.value)||0}),...(()=>{if(!(S.role==='owner'&&!S.deputy)||!odateIn.value||odateIn.value===dkO(o0.ts))return{};const d0=new Date(o0.ts),nd=new Date(odateIn.value+'T00:00:00');nd.setHours(d0.getHours(),d0.getMinutes());return isNaN(nd)?{}:{ts:nd.getTime(),day:null}})()});resetForm();toast('تم تعديل الطلب')}catch(e){toast('تعذر الحفظ: '+(e.message||e.code))}
         return}
       {const sig=a=>(a||[]).map(i=>i.pid+'|'+(i.color||'')+'|'+i.qty).sort().join(','),ph=pnorm(f.phone.value),mine=sig(its),now=Date.now();
         const dup=S._ordAll||S.orders;const hit=dup.find(o=>pnorm(o.phone)===ph&&ph.length>=10&&sig(o.items)===mine&&(['new','pending','confirmed'].includes(o.status)||(o.status==='shipped'&&now-(o.shippedAt||o.ts)<3*864e5)));
