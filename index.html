@@ -1222,6 +1222,20 @@ function viewSuppliers(){
     const totB=sum(buys,p=>p.total),totP=sum(pays,p=>p.amount),bal=totB-totP;
     const wk=weekStart(Date.now());
     const subBar=h('div',{class:'chips'},[['acct','كشف الحساب'],['inv','فاتورة جديدة'],['out','➕ حاجة من بره المخزن'],['pay','دفعة'],...(canMoney()?[['price','أسعار المورد']]:[])].map(([k,v])=>h('button',{type:'button','aria-pressed':String(st.sub===k),onclick:()=>{st.sub=k;if(k==='inv')ivSel.replaceChildren();drawDetail()}},v)));
+    const editCard=()=>{const p=(S.payments||[]).find(x=>x.id===st.editPay);if(!p)return null;
+      const am=h('input',{type:'number',min:0,value:st.editAmt,'aria-label':'المبلغ الجديد',style:'width:130px'}),nt=h('input',{value:st.editNote||'','aria-label':'ملاحظة الدفعة',style:'min-width:180px'}),ck=h('input',{type:'checkbox'});ck.checked=!!st.editCash;
+      am.addEventListener('input',()=>{st.editAmt=am.value});nt.addEventListener('input',()=>{st.editNote=nt.value});ck.addEventListener('change',()=>{st.editCash=ck.checked});
+      const cb=p.cashId?S.cashbox.find(c=>c.id===p.cashId):null;
+      const doSave=async()=>{const nv=Number(am.value);if(!(nv>=0)||am.value===''){toast('اكتبي المبلغ');return}
+        try{await db.doc('payments/'+p.id).update({amount:nv,note:nt.value.trim(),editedAt:Date.now(),editedBy:S.name||'',oldAmount:p.oldAmount!=null?p.oldAmount:p.amount});
+          if(p.supplierId==='sp_mina_strass')await db.doc('strass/mp_'+p.id).update({amount:nv,note:nt.value.trim()}).catch(()=>{});
+          if(ck.checked&&cb&&nv!==p.amount)await db.doc('cashbox/'+cb.id).update({amount:(cb.amount||0)+(p.amount-nv),ts:Date.now()});
+          st.editPay=null;toast('اتعدّلت الدفعة من '+egp(p.amount)+' إلى '+egp(nv));drawDetail()}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}};
+      return h('div',{class:'card',style:'border-color:var(--gold);margin-top:10px'},h('strong',{},'✏️ تعديل دفعة: '+egp(p.amount)+' · '+new Date(p.ts).toLocaleDateString('ar-EG')),
+        h('p',{class:'muted',style:'margin:6px 0'},'غيّري المبلغ لو الدفعة كانت غلط. الرصيد بيتحسب من جديد. مفيش حاجة بتتغيّر في السيولة إلا لو علّمتي المربع اللي تحت.'),
+        h('div',{class:'row'},h('label',{},'المبلغ الجديد',am),h('label',{style:'flex:1'},'ملاحظة',nt)),
+        cb?h('label',{class:'row',style:'align-items:center;gap:8px;margin-top:8px'},ck,h('span',{},'عدّلي رصيد '+cb.name+' بالفرق ('+egp(p.amount)+' ← المبلغ الجديد). علّمي بس لو الفلوس فعلًا رجعت أو خرجت من إيدك.')):null,
+        h('div',{class:'row',style:'margin-top:8px'},confirmBtn('حفظ التعديل',doSave,'btn','ep'+p.id),h('button',{class:'btn ghost small',type:'button',onclick:()=>{st.editPay=null;drawDetail()}},'إلغاء')))};
     const invView=m=>{if(m.k!=='b'||!(m.d.items||[]).length)return null;const d=m.d,it=d.items,sm=it.reduce((x,i)=>x+(i.unitCost||0)*(i.qty||0),0);
       const box=h('div');
       const showView=()=>box.replaceChildren(
@@ -1249,11 +1263,12 @@ function viewSuppliers(){
       const txt=m.k==='b'?((m.d.items||[]).map(i=>i.name+' '+i.color+' ×'+i.qty).join('، ')||'')+(m.d.note?((m.d.items||[]).length?' · ':'')+m.d.note:'')||'فاتورة':'دفعة'+(m.d.note?' · '+m.d.note:'');
       return h('tr',{},h('td',{},dstr(m.ts)),h('td',{class:'name'},h('span',{class:'pill '+(m.k==='b'?'warn':'good'),style:'margin-inline-end:6px'},m.k==='b'?'فاتورة':'دفعة'),txt,invView(m)),
         h('td',{},m.k==='b'?(m.d.total?fmt(m.debit):h('span',{class:'pill warn'},'بدون سعر')):''),h('td',{class:m.k==='p'?'pos':''},m.k==='p'?fmt(m.pay):''),h('td',{style:'font-weight:700'},fmt(m.run)),
-        h('td',{},canMoney()?confirmBtn('حذف',()=>db.doc((m.k==='b'?'purchases/':'payments/')+m.d.id).delete().then(()=>{if(m.k!=='b')db.doc('strass/mp_'+m.d.id).delete().catch(()=>{});toast('تم الحذف')}),'btn small danger','d'+m.d.id):null))});
+        h('td',{},canMoney()?h('div',{class:'row',style:'gap:6px;flex-wrap:nowrap'},m.k==='p'?h('button',{class:'btn small ghost',type:'button','aria-label':'تعديل الدفعة',onclick:()=>{st.editPay=m.d.id;st.editAmt=m.d.amount;st.editNote=m.d.note||'';st.editCash=false;drawDetail();window.scrollTo({top:0,behavior:'smooth'})}},'✏️'):null,confirmBtn('حذف',()=>db.doc((m.k==='b'?'purchases/':'payments/')+m.d.id).delete().then(()=>{if(m.k!=='b')db.doc('strass/mp_'+m.d.id).delete().catch(()=>{});toast('تم الحذف')}),'btn small danger','d'+m.d.id)):null))});
     detail.replaceChildren(
       h('h2',{},s.name+(s.phone?' · '+s.phone:'')),
       h('div',{class:'grid'},kpi('إجمالي الفواتير',egp(totB)),kpi('إجمالي الدفعات',egp(totP)),kpi('المتبقي عليكِ',egp(Math.max(0,bal)),'gold'),kpi('هذا الأسبوع: فواتير',egp(sum(buys.filter(p=>p.ts>=wk),p=>p.total))),kpi('هذا الأسبوع: دفعات',egp(sum(pays.filter(p=>p.ts>=wk),p=>p.amount)))),
       h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn',type:'button',onclick:()=>{S.pendingSup=s.id;showTab('receipts')}},'+ استلام جديد من هذا المورد')),
+      ...(st.editPay?[editCard()]:[]),
       subBar,
       ...(st.sub==='inv'?[ivForm]:st.sub==='out'?[h('p',{class:'muted',style:'margin:8px 0'},'اكتبي اسم الحاجة والمبلغ. بتتضاف على حساب المورد، ومبتدخلش المخزن ولا المصروفات ولا الأرباح.'),invForm]:st.sub==='pay'?[payForm,invForm]:st.sub==='price'&&canMoney()?[priceForm]:[]),
       ...(st.sub!=='acct'?[]:[h('h2',{},'كشف الحساب'),
