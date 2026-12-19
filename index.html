@@ -416,6 +416,7 @@ function showInvoice(o0){
   const others=ph.length>=10?S.orders.filter(x=>x.id!==o0.id&&ok(x)&&pnorm(x.phone)===ph).sort((a,b)=>a.ts-b.ts):[];
   const pick=new Set([o0.id]);
   const dd=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()};
+  const lg=(document.querySelector('img.logo')||{}).src||'';
   const ov=h('div',{id:'invov',style:'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.7);overflow:auto;padding:14px'});
   const close=()=>ov.remove();
   const body=h('div');
@@ -424,18 +425,22 @@ function showInvoice(o0){
     let sub=0,ship=0,adj=0,paid=0;const rows=[];
     list.forEach(o=>{
       const its=(o.items||[]).map(i=>({...i,q:(i.qty||0)-(i.retQty||0)})).filter(i=>i.q>0);
-      if(list.length>1)rows.push(h('tr',{},h('td',{colspan:4,style:'background:#f4efe2;font-weight:700;font-size:.85rem;padding:6px 8px'},'أوردر '+dd(o.ts))));
+      if(list.length>1)rows.push(h('tr',{},h('td',{colspan:4,style:'background:#efe6cc;font-weight:700;font-size:.85rem;padding:6px 8px'},'أوردر '+dd(o.ts))));
       its.forEach(i=>rows.push(h('tr',{},h('td',{style:'padding:8px;border-bottom:1px solid #eee'},i.name+(i.color?' ('+i.color+')':'')),h('td',{style:'padding:8px;border-bottom:1px solid #eee;text-align:center'},fmt(i.q)),h('td',{style:'padding:8px;border-bottom:1px solid #eee;text-align:center'},egp(i.price)),h('td',{style:'padding:8px;border-bottom:1px solid #eee;text-align:center;font-weight:700'},egp(i.price*i.q)))));
       sub+=its.reduce((t,i)=>t+i.price*i.q,0);ship+=o.shipping||0;adj+=o.adj||0;if(o.prepaid)paid+=prepaidAmt(o);
     });
     const total=sub-adj+ship,rest=total-paid;
-    const line=(k,v,b)=>h('div',{style:'display:flex;justify-content:space-between;padding:5px 0;'+(b?'font-weight:800;font-size:1.1rem;border-top:2px solid #b8962e;margin-top:6px;padding-top:10px':'')},h('span',{},k),h('span',{},v));
+    const line=(k,v,b)=>h('div',{style:'display:flex;justify-content:space-between;padding:5px 0;'+(b?'font-weight:800;font-size:1.1rem;border-top:2px solid #c9a24a;margin-top:6px;padding-top:10px;color:#14141e':'')},h('span',{},k),h('span',{},v));
     body.replaceChildren(
-      h('div',{style:'text-align:center;border-bottom:3px solid #b8962e;padding-bottom:10px'},h('div',{style:'font-size:1.6rem;font-weight:900;color:#8a6d1a'},'سيليا Selia'),h('div',{style:'font-weight:700;margin-top:2px'},'فاتورة')),
-      h('div',{style:'display:flex;justify-content:space-between;margin:12px 0;font-size:.95rem'},h('span',{},'العميلة: ',h('b',{},o0.customer||'—')),h('span',{},dd(Date.now()))),
-      h('div',{style:'overflow-x:auto'},h('table',{style:'width:100%;border-collapse:collapse;font-size:.92rem'},h('thead',{},h('tr',{style:'background:#1a1a1a;color:#f0d98a'},h('th',{style:'padding:8px;text-align:right'},'الصنف'),h('th',{style:'padding:8px'},'العدد'),h('th',{style:'padding:8px'},'السعر'),h('th',{style:'padding:8px'},'الإجمالي'))),h('tbody',{},...rows))),
-      h('div',{style:'margin-top:12px'},line('المنتجات',egp(sub)),adj?line('خصم',egp(adj)):null,line('الشحن',egp(ship)),line('الإجمالي',egp(total),true),paid?line('مدفوع مقدمًا',egp(paid)):null,paid?line('المتبقي',egp(rest),true):null),
-      h('p',{style:'text-align:center;color:#8a7a55;margin:12px 0 0;font-size:.85rem'},'شكرًا لتعاملك مع سيليا 🤍'));
+      h('div',{style:'background:#14141e;margin:-18px -18px 0;padding:18px 16px 14px;border-radius:16px 16px 0 0;text-align:center;border-bottom:4px solid #c9a24a'},
+        lg?h('img',{src:lg,alt:'سيليا',style:'width:84px;height:84px;border-radius:16px;display:block;margin:0 auto 8px;box-shadow:0 0 0 2px #c9a24a'}):null,
+        h('div',{style:'font-size:1.5rem;font-weight:900;color:#e6c668;letter-spacing:.5px'},'سيليا'),
+        h('div',{style:'color:#cfc7ad;font-size:.8rem;margin-top:2px;letter-spacing:2px'},'SELIA · BEAUTY FASHION')),
+      h('div',{style:'text-align:center;margin:14px 0 4px'},h('span',{style:'display:inline-block;border:1.5px solid #c9a24a;color:#8a6d1a;border-radius:20px;padding:3px 20px;font-weight:800'},'فاتورة')),
+      h('div',{style:'display:flex;justify-content:space-between;gap:8px;margin:12px 0;padding:10px 12px;background:#faf6ea;border-radius:10px;font-size:.92rem'},h('span',{},'العميلة: ',h('b',{},o0.customer||'—')),h('span',{style:'color:#6b5d36'},'التاريخ: '+dd(Date.now()))),
+      h('div',{style:'overflow-x:auto'},h('table',{style:'width:100%;border-collapse:collapse;font-size:.92rem'},h('thead',{},h('tr',{style:'background:#14141e;color:#e6c668'},h('th',{style:'padding:8px;text-align:right'},'الصنف'),h('th',{style:'padding:8px'},'العدد'),h('th',{style:'padding:8px'},'السعر'),h('th',{style:'padding:8px'},'الإجمالي'))),h('tbody',{},...rows))),
+      h('div',{style:'margin-top:14px;padding:10px 14px;background:#faf6ea;border-radius:12px'},line('المنتجات',egp(sub)),adj?line('خصم',egp(adj)):null,line('الشحن',egp(ship)),line('الإجمالي',egp(total),true),paid?line('مدفوع مقدمًا',egp(paid)):null,paid?line('المتبقي',egp(rest),true):null),
+      h('div',{style:'text-align:center;margin-top:16px;padding-top:12px;border-top:1px dashed #c9a24a;color:#8a6d1a;font-weight:700'},'شكرًا لثقتك في سيليا 🤍'));
   }
   const oBox=others.length?h('div',{style:'background:#fff;border-radius:14px;padding:12px;margin-top:10px;color:#222'},h('b',{},'ضيفي أوردرات تانية لنفس العميلة في نفس الفاتورة:'),...others.map(x=>{const cb=h('input',{type:'checkbox','aria-label':'أوردر '+dd(x.ts),onchange:()=>{cb.checked?pick.add(x.id):pick.delete(x.id);draw()}});return h('label',{style:'display:flex;gap:8px;align-items:center;margin-top:8px'},cb,h('span',{},dd(x.ts)+' · '+(x.items||[]).map(i=>i.name).slice(0,3).join('، ')+' · '+egp(orderTotal(x)+(x.shipping||0))))})):null;
   ov.append(h('div',{style:'max-width:520px;margin:0 auto'},
