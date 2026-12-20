@@ -959,7 +959,7 @@ function viewInventory(){
         return h('div',{class:'tile model','data-s':p.qty<=0?'out':p.qty<=LOW?'low':'ok'},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('strong',{},p.name),qtyPill(p.qty)),
           h('div',{},cs.map(([n,q])=>h('span',{class:'cchip '+(q<=0?'out':q<=LOW?'low':'ok'),style:'margin:2px'},h('i',{class:'sw',style:'background:'+swOf(n)}),n+' '+fmt(q)))),
           h('div',{class:'mprice'},h('span',{},'💰 '+fmt(p.price)+' ج'),h('span',{class:'mt'},(TICON[p.type]||'🏷️')+' '+(TYPES[p.type]||'أخرى'))),
-          h('button',{class:'btn small ghost',type:'button',onclick:()=>{st.sel=p.id;st.adding=false;drawPanel();window.scrollTo({top:0,behavior:'smooth'})}},'✏️ تعديل'))})),h('p',{class:'muted',style:'font-size:.82rem'},'عدد الموديلات: '+fmt(t.length)));return}
+          (S.role==='office'?null:h('button',{class:'btn small ghost',type:'button',onclick:()=>{st.sel=p.id;st.adding=false;drawPanel();window.scrollTo({top:0,behavior:'smooth'})}},'✏️ تعديل')))})),h('p',{class:'muted',style:'font-size:.82rem'},'عدد الموديلات: '+fmt(t.length)));return}
     let a=S.products.filter(p=>(st.type==='all'||p.type===st.type)&&hit(p,st.q)&&(!st.low||p.qty<=LOW));
     a=a.sort((x,y)=>(x.status==='D')-(y.status==='D')||x.qty-y.qty);
     const money=canMoney();
@@ -969,7 +969,7 @@ function viewInventory(){
       h('tbody',{},a.map(p=>h('tr',{},h('td',{class:'name'},p.name,p.status==='D'?h('span',{class:'pill',style:'margin-inline-start:6px'},'مسودة'):null),h('td',{},TYPES[p.type]||'أخرى'),h('td',{},qtyPill(p.qty)),
         h('td',{style:'white-space:normal;min-width:240px'},colorsOf(p).map(([n,q])=>h('span',{class:'cchip '+(q<=0?'out':q<=LOW?'low':'ok'),style:'margin:2px'},n+' '+fmt(q)))),
         money?h('td',{},p.cost?fmt(p.cost):h('span',{class:'pill warn'},'ناقصة')):null,money?h('td',{},fmt(p.price)):null,S.role==='owner'?h('td',{class:p.cost?'pos':''},p.cost?fmt(p.price-p.cost):'-'):null,
-        h('td',{},h('button',{class:'btn small ghost',type:'button',onclick:()=>{st.sel=p.id;st.adding=false;drawPanel();window.scrollTo({top:0,behavior:'smooth'})}},'تعديل'))))))),
+        h('td',{},(S.role==='office'?null:h('button',{class:'btn small ghost',type:'button',onclick:()=>{st.sel=p.id;st.adding=false;drawPanel();window.scrollTo({top:0,behavior:'smooth'})}},'تعديل')))))))),
       h('p',{class:'muted',style:'font-size:.82rem'},'عدد الموديلات: '+fmt(a.length)));
   }
   const mk=makingBlock(S.role==='owner');
