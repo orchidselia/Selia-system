@@ -1055,6 +1055,7 @@ function viewOrders(){
   async function setStatus(o,status,extra){
     try{
       if(o.status==='pending'&&['new','confirmed'].includes(status)&&!pendingState().ready.has(o.id)&&!(S.role==='owner'&&!S.deputy)){toast('⛔ الأوردر ده قيد التنفيذ لإن في قطع مش متوفرة. مينفعش يتأكد لحد ما القطع تتوفر.');beep('alert');drawList();return}
+      if(status==='cancelled'&&o.status==='shipped'&&!o.pickup){await db.doc('orders/'+o.id).update({retFlag:Date.now(),retFlagBy:S.name||ROLES[S.role]||''});toast('الأوردر لسه عند المصطفى، فبيفضل «تم الشحن» وفلوسه محسوبة عليه لحد ما يرجع. اتعلّم «العميلة لغت» وأحمد هيشوفه.');drawList();return}
       const upd=Object.assign({status},extra||{});if(status==='returned')upd.returnedAt=Date.now();if(status==='shipped'&&!o.shippedAt)upd.shippedAt=Date.now();if(status==='delivered')upd.deliveredAt=Date.now();
       if(status==='shipped'&&!o.deducted&&!o.pickup){const sh=shortItems(o.items);if(sh.length){await db.doc('orders/'+o.id).update({status:'pending'});toast('لا يمكن الشحن: الرصيد لا يكفي ('+sh.map(i=>i.name+' '+(i.color||'')).join('، ')+'). رجع الطلب قيد التنفيذ');return}}
       if(status==='shipped'&&!o.deducted&&!o.pickup){await applyStock(o.items.map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'شحن طلب '+o.customer);upd.deducted=true}
