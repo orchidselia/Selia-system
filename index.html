@@ -915,7 +915,7 @@ function viewInventory(){
     const reason=h('select',{id:'mv-reason'},['جرد','تالف','تصحيح','مرتجع'].map(r=>h('option',{},r)));
     const price=h('input',{id:'mv-price',type:'number',value:p.price}),cost=h('input',{id:'mv-cost',type:'number',value:p.cost});
     panel.append(h('div',{class:'card'},h('div',{class:'row',style:'justify-content:space-between'},h('strong',{},p.name+' · الإجمالي '+fmt(p.qty)),h('button',{class:'btn ghost small',type:'button',onclick:()=>{st.sel=null;drawPanel()}},'إغلاق')),
-      (S.role==='office'?h('p',{class:'muted',style:'margin:10px 0 0'},'الكميات بتتغير لوحدها مع الشحن والاستلام. تعديل الكمية بإيد المالكة بس.'):h('div',{class:'row',style:'margin-top:10px'},h('label',{},'اللون',colSel),h('label',{},'زيادة أو نقص',delta),h('label',{},'السبب',reason),
+      (S.role==='office'?null:h('div',{class:'row',style:'margin-top:10px'},h('label',{},'اللون',colSel),h('label',{},'زيادة أو نقص',delta),h('label',{},'السبب',reason),
       h('button',{class:'btn',type:'button',onclick:async()=>{const d=Number(delta.value);if(!d){toast('اكتبي رقم الزيادة أو النقص');return}
         const cur=colorsOf(p).find(a=>a[0]===colSel.value);if(cur&&cur[1]+d<0){toast('لا يمكن أن تكون الكمية سالبة');return}
         try{await applyStock([{pid:p.id,color:colSel.value,delta:d}],reason.value);logInv('📦 عدّل كمية '+p.name+' ('+colSel.value+') '+(d>0?'+':'')+d+(reason.value?' · '+reason.value:''));delta.value='';toast('تم التحديث')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}},'تسجيل'))),
