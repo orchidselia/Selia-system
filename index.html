@@ -6,7 +6,8 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
+<style>.rcl{margin:6px 0}.rcm{padding:8px 0;border-top:1px solid var(--line)}.rcm:first-child{border-top:0}.rcm>b{display:block;margin-bottom:4px}.rcc{display:flex;justify-content:space-between;gap:10px;padding:2px 12px}.rcq{font-weight:800;white-space:nowrap}.rct{margin-top:4px;padding-top:6px;border-top:1px dashed var(--line)}
+
 /* Layout: sticky top bar with role tabs; content is cards + tables, RTL. Black/white/gold from the Selia logo. */
 :root{--bg:#ffffff;--surface:#f6f5f2;--line:#e3e0d8;--fg:#141414;--muted:#6b675e;--gold:#a87a1c;--gold-soft:#f3e8cc;--ink:#141414;--on-ink:#f2d27a;--good:#1d7a4a;--warn:#b26a00;--bad:#b3261e;--good-bg:#e1f3e8;--warn-bg:#fdf0d6;--bad-bg:#fbe3e1}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111111;--surface:#1a1a19;--line:#2e2c28;--fg:#f3f1ea;--muted:#a29d90;--gold:#e2b94b;--gold-soft:#3a2f14;--ink:#e2b94b;--on-ink:#111;--good:#5cd08f;--warn:#f0b24a;--bad:#ff8a80;--good-bg:#12301f;--warn-bg:#3a2a0c;--bad-bg:#3d1a17;color-scheme:dark}}
@@ -1228,6 +1229,8 @@ function viewOrders(){
 }
 
 /* ---------- Receipts (استلامات) ---------- */
+function rcLines(items){const g=[];items.forEach(i=>{let m=g.find(x=>x.n===i.name);if(!m){m={n:i.name,c:[]};g.push(m)}m.c.push(i)});
+  return h('div',{class:'rcl'},...g.map(m=>h('div',{class:'rcm'},h('b',{},m.n),...m.c.map(i=>h('div',{class:'rcc'},h('span',{},i.color||'—'),h('span',{class:'rcq'},'× '+fmt(i.qty)))))),h('div',{class:'muted rct'},'الإجمالي '+fmt(items.reduce((t,i)=>t+(i.qty||0),0))+' قطعة'))}
 function viewReceipts(){
   const root=h('div');const st={items:[]};
   const supSel=h('select',{id:'r-sup'}),prodQ=h('input',{id:'r-q',type:'search',placeholder:'اكتبي اسم الموديل'}),prodSel=h('select',{id:'r-prod',style:'max-width:100%'}),colSel=h('select',{id:'r-color'}),qty=h('input',{id:'r-qty',type:'number',min:1,value:1,style:'width:90px'}),ucost=h('input',{id:'r-cost',type:'number',min:0,style:'width:110px'}),note=h('input',{id:'r-note'});
@@ -1269,7 +1272,7 @@ function viewReceipts(){
     if(keepSup&&[...supSel.options].some(o=>o.value===keepSup))supSel.value=keepSup;
     const a=[...S.purchases].filter(p=>S.role==='owner'||(p.supplierId==='sp_mohamed_work'&&(p.items||[]).length>0)).sort((x,y)=>y.ts-x.ts).slice(0,50);
     listBox.replaceChildren(a.length?h('div',{},a.map(p=>h('div',{class:'order'},h('header',{},h('span',{},S.role==='owner'?(p.supplierName||'بدون مورد'):'استلام'),h('span',{class:'muted'},new Date(p.ts).toLocaleDateString('ar-EG'))),
-      h('div',{},(p.items||[]).map(i=>i.name+' '+i.color+' ×'+i.qty).join('، ')||('فاتورة: '+(p.note||''))),
+      (p.items||[]).length?rcLines(p.items):h('div',{},'فاتورة: '+(p.note||'')),
       S.role==='owner'?h('div',{},p.total?('إجمالي '+egp(p.total)):h('span',{class:'pill warn'},'يحتاج تسعيرًا')):null,
       S.role==='owner'&&!p.total?h('div',{class:'row'},(()=>{const t=h('input',{type:'number',min:0,placeholder:'إجمالي الفاتورة','aria-label':'إجمالي الفاتورة'});return[t,h('button',{class:'btn small',type:'button',onclick:()=>{const v=Number(t.value);if(v)db.doc('purchases/'+p.id).update({total:v,priced:true})}},'حفظ')]})()):null,
       S.role==='owner'?h('div',{class:'row'},confirmBtn('حذف الاستلام وعكس المخزون',async()=>{try{if((p.items||[]).length&&!p.noStock)await applyStock(p.items.map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'حذف استلام'+(p.supplierName?' من '+p.supplierName:''));if(p.fabDone)await fabSync(p.id,[],'');await db.doc('purchases/'+p.id).delete();toast('تم حذف الاستلام وخصم كمياته من المخزون'+(p.fabDone?' ورجّع القماش':''))}catch(e){toast('تعذّر الحذف: '+(e.message||e.code))}},'btn small danger','delp'+p.id)):null))):empty('لا توجد استلامات بعد.'));
@@ -1302,7 +1305,7 @@ function viewReceipts(){
     const a=S.wip.filter(x=>x.status==='out'&&(S.role==='owner'||x.supplierId==='sp_mohamed_work')).sort((x,y)=>x.ts-y.ts);
     wList.replaceChildren(a.length?h('div',{},a.map(x=>{const tot=h('input',{type:'number',min:0,placeholder:'إجمالي الفاتورة (الافتراضي '+fmt(wCostOf(x))+')','aria-label':'إجمالي الفاتورة'});
       return h('div',{class:'order'},h('header',{},h('span',{},(x.supplierName||'بدون مورد')+' · '+fmt((x.items||[]).reduce((s,i)=>s+i.qty,0))+' قطعة'),h('span',{class:'muted'},x.due?'متوقع '+new Date(x.due).toLocaleDateString('ar-EG'):'من '+new Date(x.ts).toLocaleDateString('ar-EG'))),
-        h('div',{},(x.items||[]).map(i=>i.name+' '+i.color+' ×'+i.qty).join('، ')),x.note?h('div',{class:'muted'},x.note):null,
+        rcLines(x.items||[]),x.note?h('div',{class:'muted'},x.note):null,
         h('div',{class:'row'},tot,h('button',{class:'btn small',type:'button',onclick:()=>wReceive(x,Number(tot.value)||wCostOf(x))},'استلمنا'),confirmBtn('إلغاء',()=>db.doc('wip/'+x.id).delete())))})):empty('لا يوجد شغل خارجي حاليًا.'));
   }
   const nm={name:h('input',{id:'nm-name',placeholder:'اسم الموديل الجديد'}),type:h('select',{id:'nm-type'},Object.entries(TYPES).map(([k,v])=>h('option',{value:k},v))),cols:h('input',{id:'nm-cols',placeholder:'أسود:5، ذهبي:3، فضي:2'})};
