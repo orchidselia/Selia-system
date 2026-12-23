@@ -453,8 +453,10 @@ function showInvoice(o0){
         h('div',{style:'color:#cfc7ad;font-size:.8rem;margin-top:2px;letter-spacing:2px'},'SELIA · BEAUTY FASHION')),
       h('div',{style:'text-align:center;margin:14px 0 4px'},h('span',{style:'display:inline-block;border:1.5px solid #c9a24a;color:#8a6d1a;border-radius:20px;padding:3px 20px;font-weight:800'},'فاتورة')),
       h('div',{style:'display:flex;justify-content:space-between;gap:8px;margin:12px 0;padding:10px 12px;background:#faf6ea;border-radius:10px;font-size:.92rem'},h('span',{},'العميلة: ',h('b',{},o0.customer||'—')),h('span',{style:'color:#6b5d36'},'التاريخ: '+dd(Date.now()))),
+      (o0.gov||o0.phone)?h('div',{style:'text-align:center;margin:-4px 0 10px;color:#6b5d36;font-size:.85rem'},[o0.gov,o0.phone].filter(Boolean).join(' · ')):null,
       h('div',{style:'overflow-x:auto'},h('table',{style:'width:100%;border-collapse:collapse;font-size:.92rem'},h('thead',{},h('tr',{style:'background:#14141e;color:#e6c668'},h('th',{style:'padding:8px;text-align:right'},'الصنف'),h('th',{style:'padding:8px'},'العدد'),h('th',{style:'padding:8px'},'السعر'),h('th',{style:'padding:8px'},'الإجمالي'))),h('tbody',{},...rows))),
       h('div',{style:'margin-top:14px;padding:10px 14px;background:#faf6ea;border-radius:12px'},line('المنتجات',egp(sub)),adj?line('خصم',egp(adj)):null,line('الشحن',egp(ship)),line('الإجمالي',egp(total),true),paid?line('مدفوع مقدمًا',egp(paid)):null,paid?line('المتبقي',egp(rest),true):null),
+      h('div',{style:'margin-top:12px;padding:8px 10px;border:1px solid #c9a24a;border-radius:10px;background:#fffdf5;color:#5a4a14;font-size:.82rem;text-align:center;font-weight:700'},'في حال المعاينة وعدم الاستلام يتم دفع الشحن'),
       h('div',{style:'text-align:center;margin-top:auto;padding-top:12px;border-top:1px dashed #c9a24a;color:#8a6d1a;font-weight:700'},'شكرًا لثقتك في سيليا 🤍'));
   }
   const oBox=others.length?h('div',{style:'background:#fff;border-radius:14px;padding:12px;margin-top:10px;color:#222'},h('b',{},'ضيفي أوردرات تانية لنفس العميلة في نفس الفاتورة:'),...others.map(x=>{const cb=h('input',{type:'checkbox','aria-label':'أوردر '+dd(x.ts),onchange:()=>{cb.checked?pick.add(x.id):pick.delete(x.id);draw()}});return h('label',{style:'display:flex;gap:8px;align-items:center;margin-top:8px'},cb,h('span',{},dd(x.ts)+' · '+(x.items||[]).map(i=>i.name).slice(0,3).join('، ')+' · '+egp(orderTotal(x)+(x.shipping||0))))})):null;
@@ -2039,8 +2041,19 @@ function viewReturns(){
       h('div',{class:'row'},h('label',{},'تاريخ الأوردر',uD),h('label',{},'الشحن',uS),h('label',{},'حالة الشحن',uR)),
       h('div',{class:'row'},h('label',{},'بحث',uQ),h('label',{},'الموديل',uPr),h('label',{},'اللون',uC,uDL),h('label',{},'العدد',uQty),h('label',{},'السعر',uPrice),addIt),
       list,h('label',{class:'row',style:'align-items:center;margin-top:8px'},uK,h('span',{},'رجّعي القطعة للمخزون')),save)};
-  root.append(h('div',{class:'card',style:'border-color:var(--gold)'},h('strong',{},'↩ تسجيل المرتجعات'),h('label',{style:'display:block;margin-top:8px'},'الاسم أو الرقم',q)),box,recent,unBox(),wBox);
-  return{el:root,init(){draw();drawRecent();drawW()},refresh(){draw();drawRecent();drawW()}};
+  const holdBox=h('div');
+  const drawHold=()=>{
+    if(S.role!=='owner'||S.deputy){holdBox.replaceChildren();return}
+    const c=S.orders.filter(o=>o.partialRet&&o.status==='shipped'&&!o.credit&&!o.retHold&&(o.items||[]).some(i=>i.retQty)).sort((a,b)=>(b.partialAt||0)-(a.partialAt||0));
+    if(!c.length){holdBox.replaceChildren();return}
+    const sel=new Set(c.filter(o=>(o.partialAt||0)>Date.now()-36*36e5).map(o=>o.id));
+    const draw1=()=>holdBox.replaceChildren(h('details',{class:'card',open:sel.size>0,style:'margin-bottom:10px;border-color:#c25a08'},h('summary',{style:'cursor:pointer;font-weight:800'},'⏳ مرتجعات جزئية لأوردرات لسه تحت الشحن ('+fmt(c.length)+')'),
+      h('p',{class:'muted',style:'margin:6px 0'},'علّمي اللي عايزاه «تحت التسليم»: المبلغ والربح بتوعه يرجعوا كاملين لحد ما الشيت يجي. القطع في المخزن زي ما هي.'),
+      ...c.map(o=>{const cb=h('input',{type:'checkbox','aria-label':o.customer});cb.checked=sel.has(o.id);cb.addEventListener('change',()=>{cb.checked?sel.add(o.id):sel.delete(o.id);draw1()});return h('label',{style:'display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)'},cb,h('span',{},h('b',{},o.customer),h('div',{class:'muted'},(o.items||[]).filter(i=>i.retQty).map(i=>i.name+(i.color?' '+i.color:'')+' × '+fmt(i.retQty)).join('، ')+(o.partialAt?' · '+fd(o.partialAt):''))))}),
+      h('div',{style:'margin-top:8px'},confirmBtn('علّمي المختارين ('+fmt(sel.size)+') تحت التسليم',async()=>{let n=0;try{for(const o of c.filter(x=>sel.has(x.id))){await db.doc('orders/'+o.id).update({retHold:true});n++}toast('اتعلّم '+fmt(n)+' أوردر تحت التسليم')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}},'btn','hold'+sel.size))));
+    draw1()};
+  root.append(holdBox,h('div',{class:'card',style:'border-color:var(--gold)'},h('strong',{},'↩ تسجيل المرتجعات'),h('label',{style:'display:block;margin-top:8px'},'الاسم أو الرقم',q)),box,recent,unBox(),wBox);
+  return{el:root,init(){draw();drawRecent();drawW();drawHold()},refresh(){draw();drawRecent();drawW();drawHold()}};
 }
 function viewReview(){
   const root=h('div');const dayIn=h('input',{type:'date',id:'rv-day','aria-label':'يوم معين'});const box=h('div');
