@@ -523,7 +523,7 @@ function availMap(excl){const m=reservedMap(excl);const rd=pendingState().ready;
 const shortAvail=(items,excl)=>{const m=availMap(excl),need={};(items||[]).forEach(i=>{if(i.pid){const k=i.pid+'|'+i.color;need[k]=(need[k]||0)+(i.qty||0)}});return (items||[]).filter(i=>i.pid&&need[i.pid+'|'+i.color]>stockOf(i.pid,i.color)-(m[i.pid+'|'+i.color]||0))};
 function pendingState(){
   const RESV=reservedMap();const map={};const ready=new Set(),missing={};
-  S.orders.filter(o=>o.status==='pending').sort((a,b)=>a.ts-b.ts).forEach(o=>{
+  S.orders.filter(o=>o.status==='pending').sort((a,b)=>(isUrgent(b)?1:0)-(isUrgent(a)?1:0)||a.ts-b.ts).forEach(o=>{
     const need={};(o.items||[]).forEach(i=>{const k=i.pid+'|'+i.color;need[k]=(need[k]||0)+i.qty});
     const miss=[];(o.items||[]).forEach(i=>{const k=i.pid+'|'+i.color;if(map[k]===undefined)map[k]=stockOf(i.pid,i.color)-(RESV[k]||0);});
     Object.keys(need).forEach(k=>{if(map[k]<need[k]){const it=o.items.find(i=>i.pid+'|'+i.color===k);miss.push(it.name+' '+(it.color||'')+' (ناقص '+(need[k]-map[k])+')')}});
@@ -2178,7 +2178,7 @@ function viewStrass(){
 
 
 /* ---------- الصفحة الرئيسية (الشكل الجديد) ---------- */
-const HICON={count:'📋',home:'🏠',orders:'📦',inventory:'🗃️',stock:'🗃️',recon:'⚖️',overview:'📊',handover:'🚚',track:'🔍',returns:'↩️',review:'✅',receipts:'📥',fabric:'🧵',costing:'🧮',accounts:'💼',suppliers:'🏭',wholesale:'🛍️',staff:'👥',office:'💼',dashboard:'📈'};
+const HICON={urgent:'🔥',count:'📋',home:'🏠',orders:'📦',inventory:'🗃️',stock:'🗃️',recon:'⚖️',overview:'📊',handover:'🚚',track:'🔍',returns:'↩️',review:'✅',receipts:'📥',fabric:'🧵',costing:'🧮',accounts:'💼',suppliers:'🏭',wholesale:'🛍️',staff:'👥',office:'💼',dashboard:'📈'};
 const WMSG=["صباحك طيب! ابدأي يومك بنَفَس هادي، وبإنك بتعملي اللي تقدري عليه 🌿", "ابتسامتك في وش أي حد النهارده صدقة. ابتسمي 😊", "رجب من الأشهر الحُرُم الأربعة اللي عظّمها ربنا: رجب، وذو القعدة، وذو الحجة، والمحرم 🌙", "شغلك بيفرق، حتى لو محدّش قالها لك 💛", "اتصلي بحد من أهلك ما كلمتيهوش من فترة. مكالمة بسيطة بتفرح 📞", "قال تعالى عن الأشهر الحُرُم: «فلا تظلموا فيهن أنفسكم». فالطاعة فيها أحلى، والبعد عن الذنب فيها أوجب 🤍", "خدي بالك من نفسك النهارده، وكلي واشربي ميّة في ميعادهم 💧", "تصدّقي النهارده ولو بمبلغ صغير. الصدقة بتحفظ وتبارك 🤍", "رجب «الأصم»، وسُمّي كده لأن العرب كانوا بيمتنعوا فيه عن القتال تعظيمًا ليه 🕊️", "كل أوردر بتسجليه بيوصّل فرحة لبيت حد. إنتي سبب في ده 🌸", "قولي كلمة طيبة لزميلتك. الكلمة الحلوة بتغيّر اليوم 🌷", "رجب بداية موسم الخير: بعده شعبان ثم رمضان. ابدأي بخطوة صغيرة، ورد قرآن أو صدقة أو دعاء بسيط 🌿", "اللي بتعمليه بإتقان بيبان، حتى لو متأخر شوية ✨", "ساعدي حد في شغله من غير ما يطلب. الخير بيرجع لصاحبه 🤝", "الأشهر الحُرُم الحسنة فيها أعظم والذنب فيها أعظم. خلّي لسانك طيب مع كل الناس النهارده 💛", "ما تستعجليش. الشغل الهادي بيطلع أنضف وأقل غلطات 🐢", "اشكري حد عمل معاكي معروف قبل كده 💛", "من أحلى ما تعمليه في رجب: صلة رحم، مكالمة لحد افتقدتيه أو صدقة ولو صغيرة 📞", "لو حسّيتي بتعب، قومي فكّي جسمك دقيقة. هتفرق معاكي 🤸‍♀️", "اسمعي حد بيحكي لك من غير ما تقاطعيه. أحيانًا ده كل اللي محتاجه 👂", "رجب فرصة نراجع فيها نفسنا قبل رمضان، ونصلح اللي ينفع نصلحه 🌸", "إنتي جزء من فريق بيتساند. لو احتجتي مساعدة، اطلبيها 🤝", "ادعي لحد بظهر الغيب النهارده، دعوة بسيطة تبقى ليكي زيها 🤲", "اللهم اجعل أيامنا فيه خير وبركة، وبلّغنا رمضان ونحن في عافية 🤲", "ابتسامتك في الشغل بتعدّي لمين حواليكي 😊", "افتكري جارة أو حد كبير في السن واسألي عليه 🌿", "يوم هادي وشغل مظبوط وقلب مرتاح. ربنا يسهّل أمورك 🤍", "اقري ورد صغير من القرآن، ولو صفحة. بتنوّر اليوم 📖", "كل يوم فرصة تبدأي فيها من جديد، حتى لو اللي فات كان تقيل 🌅", "سامحي حد زعّلك. ريّحي قلبك قبل ما تريّحيه 🕊️", "شكرًا إنك موجودة وبتتعبي معانا. وجودك بركة 🌷", "لو عندك لبس أو حاجة مش بتستعمليها، افتكري حد محتاجها 🎁"];
 const WMSG_RJ=new Set([2, 5, 8, 11, 14, 17, 20, 23]);
 function noticeEditor(nta){
@@ -2219,12 +2219,12 @@ function viewHome(){
       const roadP=S.orders.filter(o=>o.status==='shipped'&&!o.credit).reduce((s,o)=>s+orderProfit(o),0);
       kids.push(h('div',{class:'hgrid'},card('📦','أوردرات اليوم',fmt(todayN),fmt(live.length)+' أوردر إجمالًا','dark'),card('💰','مبيعات آخر ٧ أيام',egp(sales7)),card('🚚','عند المصطفى (شامل الشحن)',egp(rc.withShip),'نفس رقم كشفه'),card('🧮','مستحق لنا: المصطفى (من غير الشحن)',egp(rc.due+rc.roadSell)),card('💵','السيولة',egp(cash)),card('✨','ربح متوقع (في الطريق)',egp(roadP),'للاطلاع فقط','wide')));
       kids.push(h('div',{class:'hsec'},'يحتاج متابعة'),h('div',{class:'hchips'},h('span',{},'قيد التنفيذ '+fmt(pend)),h('span',{},'جاهزة للشحن '+fmt(prep+ready)),h('span',{},'موديلات تحتاج توريد '+fmt(low))));
-      kids.push(h('div',{class:'hsec'},'إجراءات سريعة'),h('div',{class:'hgrid'},act('orders','تسجيل أوردر',openNew),act('receipts','استلام شغل'),act('fabric','سحب من القماش'),act('costing','تكلفة القطعة'),act('count','جرد الشهر'),act('returns','المرتجعات'),act('handover','كشف المصطفى'),act('accounts','الحسابات'),act('suppliers','الموردين')));
+      kids.push(h('div',{class:'hsec'},'إجراءات سريعة'),h('div',{class:'hgrid'},act('orders','تسجيل أوردر',openNew),act('urgent','أوردرات ضرورية'+(urgentList().length?' ('+fmt(urgentList().length)+')':'')),act('receipts','استلام شغل'),act('fabric','سحب من القماش'),act('costing','تكلفة القطعة'),act('count','جرد الشهر'),act('returns','المرتجعات'),act('handover','كشف المصطفى'),act('accounts','الحسابات'),act('suppliers','الموردين')));
       if(!S.deputy&&!S.preview)kids.push(h('div',{class:'hsec'},'👀 شوفي السيستم كموظفة'),h('div',{class:'hgrid'},...[['review','هدير مصطفى','موديريتور + مطابقة الحسابات'],['orders','أميرة جعفر','موديريتور'],['orders','جهاد محروس','موديريتور'],['office','أحمد مصطفى','مدير المكتب'],['strass','أم مينا','ستراس']].map(([r,n,d])=>h('button',{type:'button',class:'tile cat',onclick:()=>startPreview(r,n)},h('strong',{},n),h('span',{class:'muted'},d)))));
     }else if(S.role==='office'){
       const go=(el,f)=>{el.style.cursor='pointer';el.setAttribute('role','button');el.addEventListener('click',()=>{S.ordFilter=f;showTab('orders')});return el};
       kids.push(h('div',{class:'hgrid'},go(card('📦','جاهز للشحن',fmt(prep+ready),'جهّزه واشحنه','dark'),'ship'),go(card('🚚','اتشحن النهارده',fmt(shippedToday),'عدد اللي خرج'),'shipped'),go(card('⏳','قيد التنفيذ',fmt(pend),'اضغط لتشوفها'),'pending')));
-      kids.push(h('div',{class:'hsec'},'إجراءات سريعة'),h('div',{class:'hgrid'},act('orders','الطلبات'),act('receipts','استلام شغل'),act('inventory','المخزن'),act('handover','كشف المصطفى'),act('returns','المرتجعات'),act('count','جرد الشهر'),act('office','حسابات المكتب')));
+      kids.push(h('div',{class:'hsec'},'إجراءات سريعة'),h('div',{class:'hgrid'},act('orders','الطلبات'),act('urgent','أوردرات ضرورية'+(urgentList().length?' ('+fmt(urgentList().length)+')':'')),act('receipts','استلام شغل'),act('inventory','المخزن'),act('handover','كشف المصطفى'),act('returns','المرتجعات'),act('count','جرد الشهر'),act('office','حسابات المكتب')));
     }else{
       const acts=S.role==='strass'?[act('strass','شغلي (ستراس)')]:[act('orders','تسجيل أوردر',openNew),act('stock','المخزن'),act('track','موقف الطلب')];if((ACCESS[S.role]||[]).includes('returns'))acts.push(act('returns','المرتجعات'));if((ACCESS[S.role]||[]).includes('review'))acts.push(act('review','مراجعة الأوردرات'));if((ACCESS[S.role]||[]).includes('recon'))acts.push(act('recon','مطابقة الحسابات'));
       if(S.role==='review'){const rp=reconPending().length,cd=card('↩️','مرتجعات للمراجعة',fmt(rp),rp?'اضغطي لتراجعيها':'مفيش جديد','dark');cd.style.cursor='pointer';cd.addEventListener('click',()=>showTab('recon'));kids.push(h('div',{class:'hgrid'},cd))}
@@ -2237,6 +2237,27 @@ function viewHome(){
 }
 
 /* ---------- shell ---------- */
+/* ---------- أوردرات ضرورية ---------- */
+const isUrgent=o=>!o.pickup&&['new','pending','confirmed'].includes(o.status)&&/ضروري|مستعجل/.test(norm(o.note));
+async function quickShip(o){try{if(o.status==='pending'&&!pendingState().ready.has(o.id)){toast('⛔ فيه قطع مش متوفرة للأوردر ده');return}if(!o.deducted&&!o.pickup){const sh=shortItems(o.items);if(sh.length){await db.doc('orders/'+o.id).update({status:'pending'});toast('لا يمكن الشحن: الرصيد لا يكفي ('+sh.map(i=>i.name+' '+(i.color||'')).join('، ')+')');return}}const upd={status:'shipped'};if(!o.shippedAt)upd.shippedAt=Date.now();if(!o.deducted&&!o.pickup){await applyStock((o.items||[]).map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'شحن طلب '+o.customer);upd.deducted=true}await db.doc('orders/'+o.id).update(upd);toast('تم شحن الأوردر')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}
+const urgentList=()=>S.orders.filter(isUrgent).sort((a,b)=>(a.ts||0)-(b.ts||0));
+function viewUrgent(){
+  const root=h('div'),box=h('div');
+  const SN={new:'جديد',pending:'قيد التنفيذ',confirmed:'مؤكد'};
+  function draw(){
+    const a=urgentList(),pst=pendingState();
+    box.replaceChildren(a.length?h('div',{},...a.map(o=>h('div',{class:'order',style:'border:2px solid #d11a2a'},
+      h('header',{},h('span',{},h('b',{},o.customer||'—')),h('span',{class:'pill '+(o.status==='new'||o.status==='confirmed'?'good':'warn')},SN[o.status]||o.status)),
+      h('div',{class:'muted'},(o.phone||'')+(o.gov?' · '+o.gov:'')),
+      rcLines((o.items||[]).map(i=>({...i,qty:(i.qty||0)-(i.retQty||0)})).filter(i=>i.qty>0)),
+      h('div',{style:'color:#d11a2a;font-weight:800;margin-top:4px'},'🔥 '+(o.note||'')),
+      o.status==='pending'&&pst.missing[o.id]?h('div',{style:'color:#c25a08;font-weight:700'},'بانتظار التوفر: '+pst.missing[o.id].join('، ')):(pst.ready.has(o.id)?h('div',{class:'pill good'},'جاهز للشحن'):null),
+      (S.role==='office'&&(o.status==='new'||o.status==='confirmed'||(o.status==='pending'&&pst.ready.has(o.id))))?h('div',{style:'margin-top:8px'},h('button',{class:'btn',type:'button',onclick:()=>quickShip(o)},'تم الشحن')):null))):h('p',{class:'muted'},'مفيش أوردرات ضرورية دلوقتي. أي أوردر يتكتب في ملاحظاته «ضروري» أو «مستعجل» هيظهر هنا.'),
+      a.length?h('div',{style:'margin-top:10px'},h('button',{class:'btn',type:'button',onclick:()=>{S.ordFilter='ship';showTab('orders')}},'افتحي الطلبات للشحن')):null)}
+  root.append(h('h2',{},'🔥 أوردرات ضرورية'),h('p',{class:'muted',style:'margin:0 0 8px'},'أي أوردر مكتوب في ملاحظاته «ضروري» أو «مستعجل» وما اتشحنش لسه.'),box);
+  return{el:root,init:draw,refresh:draw};
+}
+
 /* ---------- جرد الشهر ---------- */
 const CNT_TYPES=[['Esdal','اسدالات'],['Abaya','عبايات'],['Shawl','شالات'],['Winter','شتوي'],['','أخرى']];
 const cntDoc=(m,t)=>(S.flags||[]).find(x=>x.id==='cnt_'+m+'_'+(t||'other'));
@@ -2292,9 +2313,9 @@ function viewCount(){
   return{el:root,init:draw,refresh(){const a=document.activeElement;if(a&&a.tagName==='INPUT'&&root.contains(a))return;draw()}};
 }
 
-const TABS={count:['جرد الشهر',viewCount],overview:['الرؤية العامة',viewOverview],dashboard:['لوحة المالكة',viewDashboard],inventory:['المخزن',viewInventory],stock:['المخزن',viewStock],orders:['الطلبات',viewOrders],receipts:['الاستلامات',viewReceipts],suppliers:['الموردين',viewSuppliers],wholesale:['عملاء الجملة',viewWholesale],accounts:['الحسابات',viewAccounts],staff:['الموظفين',viewStaff],fabric:['القماش',viewFabric],costing:['تكلفة القطعة',viewCosting],handover:['كشف المصطفى',viewHandover],track:['موقف الطلب',viewTrack],returns:['المرتجعات',viewReturns],recon:['مطابقة الحسابات',viewRecon],review:['مراجعة الأوردرات',viewReview],returns:['المرتجعات',viewReturns],office:['حسابات المكتب',()=>viewAccounts(true)],home:['الرئيسية',viewHome],strass:['شغلي (ستراس)',viewStrass]};
-const ACCESS={owner:['overview','track','returns','recon','orders','wholesale','inventory','receipts','suppliers','accounts','fabric','costing','handover','staff','count'],warehouse:['track','orders','inventory'],accounts:['inventory'],orders:['track','orders','stock'],review:['track','orders','review','recon','stock'],strass:['strass'],office:['track','returns','orders','inventory','receipts','handover','office','count']};
-const NAVG=[['الأوردرات',['orders','track','returns','recon','handover','review']],['المخزن والقماش',['inventory','stock','receipts','fabric','costing','count']],['المالية',['overview','dashboard','accounts','office','suppliers','wholesale']],['الإدارة',['staff']]];
+const TABS={urgent:['أوردرات ضرورية',viewUrgent],count:['جرد الشهر',viewCount],overview:['الرؤية العامة',viewOverview],dashboard:['لوحة المالكة',viewDashboard],inventory:['المخزن',viewInventory],stock:['المخزن',viewStock],orders:['الطلبات',viewOrders],receipts:['الاستلامات',viewReceipts],suppliers:['الموردين',viewSuppliers],wholesale:['عملاء الجملة',viewWholesale],accounts:['الحسابات',viewAccounts],staff:['الموظفين',viewStaff],fabric:['القماش',viewFabric],costing:['تكلفة القطعة',viewCosting],handover:['كشف المصطفى',viewHandover],track:['موقف الطلب',viewTrack],returns:['المرتجعات',viewReturns],recon:['مطابقة الحسابات',viewRecon],review:['مراجعة الأوردرات',viewReview],returns:['المرتجعات',viewReturns],office:['حسابات المكتب',()=>viewAccounts(true)],home:['الرئيسية',viewHome],strass:['شغلي (ستراس)',viewStrass]};
+const ACCESS={owner:['overview','track','returns','recon','orders','wholesale','inventory','receipts','suppliers','accounts','fabric','costing','handover','staff','count','urgent'],warehouse:['track','orders','inventory'],accounts:['inventory'],orders:['track','orders','stock'],review:['track','orders','review','recon','stock'],strass:['strass'],office:['track','returns','orders','inventory','receipts','handover','office','count','urgent']};
+const NAVG=[['الأوردرات',['orders','urgent','track','returns','recon','handover','review']],['المخزن والقماش',['inventory','stock','receipts','fabric','costing','count']],['المالية',['overview','dashboard','accounts','office','suppliers','wholesale']],['الإدارة',['staff']]];
 function applyGroup(){
   document.querySelectorAll('#side [data-k]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.k===S.tab)));
   const g=$('#navg');if(!g)return;const cur=(NAVG.find(x=>x[1].includes(S.tab))||[])[0];
