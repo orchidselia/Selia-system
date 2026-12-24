@@ -2243,7 +2243,7 @@ function viewHome(){
 const isUrgent=o=>!o.pickup&&['new','pending','confirmed'].includes(o.status)&&/ضروري|مستعجل/.test(norm(o.note));
 async function quickShip(o){try{if(o.status==='pending'&&!pendingState().ready.has(o.id)){toast('⛔ فيه قطع مش متوفرة للأوردر ده');return}if(!o.deducted&&!o.pickup){const sh=shortItems(o.items);if(sh.length){await db.doc('orders/'+o.id).update({status:'pending'});toast('لا يمكن الشحن: الرصيد لا يكفي ('+sh.map(i=>i.name+' '+(i.color||'')).join('، ')+')');return}}const upd={status:'shipped'};if(!o.shippedAt)upd.shippedAt=Date.now();if(!o.deducted&&!o.pickup){await applyStock((o.items||[]).map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'شحن طلب '+o.customer);upd.deducted=true}await db.doc('orders/'+o.id).update(upd);toast('تم شحن الأوردر')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}
 const NOTE_DAYS=45;
-const NOTE_SECS=[['sup','أخطاء التوريد','مبالغ وُرِّدت أقل أو أعلى مما هو مسجَّل في الأوردر، دون مرتجع.'],['held','مرتجعات سُجِّلت ولم تُورَّد أموالها','سُجِّل مرتجعها وما زالت الأوردرات تحت الشحن، وتنتظر كشف المصطفى.'],['noret','أموال وُرِّدت ولم يُسجَّل مرتجعها','وُرِّد من الأوردر مبلغ أقل، ولم يُسجَّل مرتجعه بعد.']];
+const NOTE_SECS=[['sup','أخطاء التوريد','مبالغ وُرِّدت أقل أو أعلى مما هو مسجَّل في الأوردر، دون مرتجع.','🔴','#d11a2a'],['held','مرتجعات سُجِّلت ولم تُورَّد أموالها','سُجِّل مرتجعها وما زالت الأوردرات تحت الشحن، وتنتظر كشف المصطفى.','🟡','#c9a227'],['noret','أموال وُرِّدت ولم يُسجَّل مرتجعها','وُرِّد من الأوردر مبلغ أقل، ولم يُسجَّل مرتجعه بعد.','⚫','#555']];
 function matchNotes(){const lim=Date.now()-NOTE_DAYS*864e5,out=[];
   S.orders.forEach(o=>{if(o.notesOk||o.credit||o.pickup||o.status==='cancelled')return;
     const t=o.deliveredAt||o.returnedAt||o.partialAt||o.ts||0;if(t<lim)return;let sec=null,gap=0,txt='';
@@ -2261,9 +2261,12 @@ function viewNotes(){
     h('div',{class:'muted'},(o.items||[]).map(i=>i.name+(i.color?' '+i.color:'')+' × '+fmt(i.qty)+((i.retQty||0)?' (مرتجع '+fmt(i.retQty)+')':'')).join('، ')),
     ...k.map(x=>h('div',{style:'color:#d11a2a;font-weight:800;margin-top:4px'},'🚩 '+x+(gap?' ('+egp(Math.abs(gap))+')':''))),
     canOk?h('div',{style:'margin-top:8px'},confirmBtn('✔ تمت المراجعة',async()=>{try{await db.doc('orders/'+o.id).update({notesOk:Date.now(),notesBy:S.name||''});toast('تم')}catch(e){toast('تعذّر الحفظ')}},'btn small ghost','nk'+o.id)):null);
+  const opn={};
   function draw(){const a=matchNotes();
-    box.replaceChildren(...NOTE_SECS.map(([key,ttl,sub])=>{const l=a.filter(x=>x.sec===key);
-      return h('div',{style:'margin:14px 0'},h('h3',{style:'margin:0 0 4px'},'🚩 '+ttl+' ('+fmt(l.length)+')'),h('p',{class:'muted',style:'margin:0 0 8px'},sub),l.length?h('div',{},...l.map(card)):h('p',{class:'muted'},'لا توجد ملاحظات في هذا القسم.'))}))}
+    box.replaceChildren(...NOTE_SECS.map(([key,ttl,sub,ic,col])=>{const l=a.filter(x=>x.sec===key);
+      return h('details',{class:'dd',style:'margin:10px 0;border:2px solid '+col+';border-inline-start-width:8px;border-radius:14px;padding:10px 12px',open:!!opn[key],ontoggle:ev=>{opn[key]=ev.target.open}},
+        h('summary',{style:'font-weight:800;cursor:pointer;color:'+col+(l.length?'':';opacity:.6')},ic+' '+ttl+' ('+fmt(l.length)+')'),
+        h('p',{class:'muted',style:'margin:8px 0'},sub),l.length?h('div',{},...l.map(card)):h('p',{class:'muted'},'لا توجد ملاحظات في هذا القسم.'))}))}
   root.append(h('h2',{},'🚩 ملاحظات المطابقة'),h('p',{class:'muted',style:'margin:0 0 8px'},'تغطي الملاحظات آخر '+NOTE_DAYS+' يومًا، وتختفي كل ملاحظة تلقائيًا عند معالجتها.'),box);
   return{el:root,init:draw,refresh:draw}}
 const urgentList=()=>S.orders.filter(isUrgent).sort((a,b)=>(a.ts||0)-(b.ts||0));
