@@ -353,7 +353,8 @@ const missRet=o=>{if(!o||o.status!=='delivered'||o.prepaid||o.pickup||!(o.sheetA
 const seesRet=()=>['owner','review','office'].includes(S.role);
 const heldNote=o=>retHeld(o)&&seesRet()?h('div',{style:'color:#c25a08;font-weight:700'},'⏳ تحت التسليم'):null;
 const shortGap=o=>{if(!o||o.status!=='delivered'||o.prepaid||o.pickup||!(o.sheetAmt>0))return 0;const g=orderTotal(o)+(o.shipping||0)-o.sheetAmt;return g>10?g:0};
-const missNote=o=>{const g=seesRet()?shortGap(o):0;return g?h('div',{style:'color:#d11a2a;font-weight:800'},(missRet(o)?'🔴 مرتجع لم يُسجَّل':'🔴 مبلغ ناقص عن الكشف')+(S.role==='owner'?' ('+egp(g)+')':'')):null};
+const diffGap=o=>{if(!o||o.status!=='delivered'||o.prepaid||o.pickup||!(o.sheetAmt>0))return 0;const g=orderTotal(o)+(o.shipping||0)-o.sheetAmt;return Math.abs(g)>10?g:0};
+const missNote=o=>{const g=seesRet()?shortGap(o):0;return g?h('div',{style:'color:#d11a2a;font-weight:800'},(missRet(o)?'🔴 مرتجع لم يُسجَّل':'🔴 مبلغ ناقص عن الكشف')+' ('+egp(g)+')'):null};
 const AR={"Kenouz abaya": "كنوز عباية", "Diamond abaya": "دايموند عباية", "Rose abaya": "روز عباية", "Yara": "يارا", "Shadwa": "شدوى", "Rahf": "رهف", "Sedra": "سدرة", "Masa": "ماسة", "Jawhra": "جوهرة", "Yasmin": "ياسمين", "Sama": "سما", "Tala": "تالا", "Shaga": "شجا", "Sally": "سالي", "Nrgs": "نرجس", "Farida": "فريدة", "Wrood": "ورود", "Amira": "أميرة", "Farida gray": "فريدة رمادي", "Farida tiger": "فريدة تيجر", "Lina tiger": "لينا تيجر", "Bodor": "بدور", "Farah": "فرح", "Lina": "لينا", "Dema": "ديمة", "Raneem": "رنيم", "Laian": "ليان", "Tegan": "تيجان", "Ather": "أثير", "Ahod": "عهود", "Elanod": "العنود", "Enas": "إيناس", "Reval": "ريفال", "Gucciana": "جوتشيانا", "Kenouz": "كنوز", "Ngod": "نجود", "Jory": "جوري", "Hawa": "هوا", "Ema shawl": "إيما شال", "Tamara": "تمارا", "Daiala": "ديالا", "Rema": "ريما", "Remas": "ريماس", "Reem": "ريم", "Shela": "شيلا", "Asala": "أصالة", "Rose": "روز", "Miar": "ميار", "Maleka": "مليكة", "snabel": "سنابل", "Aya": "آية", "Safy": "صافي", "Safy (مسودة)": "صافي", "Sofia": "صوفيا", "Makka": "مكة", "Amira gray": "أميرة رمادي", "Lina tiger 2": "لينا تيجر", "Renad gray": "رناد رمادي", "Farida coffee": "فريدة قهوة", "Renad": "رناد", "Sahr": "سحر", "Ethar": "إيثار", "Ayat": "آيات", "Seba": "صبا", "Shahenda": "شاهندة", "Gehan": "جيهان", "Naden": "نادين", "Farida tiger 2": "فريدة تيجر"};
 const norm=t=>String(t||'').toLowerCase().replace(/[\u064b-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
 const phDigits=t=>{let d=String(t||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(d.startsWith('0020'))d=d.slice(4);else if(d.startsWith('20')&&d.length>=12)d=d.slice(2);if(d.length===10&&d[0]==='1')d='0'+d;return d};
@@ -2242,24 +2243,28 @@ function viewHome(){
 const isUrgent=o=>!o.pickup&&['new','pending','confirmed'].includes(o.status)&&/ضروري|مستعجل/.test(norm(o.note));
 async function quickShip(o){try{if(o.status==='pending'&&!pendingState().ready.has(o.id)){toast('⛔ فيه قطع مش متوفرة للأوردر ده');return}if(!o.deducted&&!o.pickup){const sh=shortItems(o.items);if(sh.length){await db.doc('orders/'+o.id).update({status:'pending'});toast('لا يمكن الشحن: الرصيد لا يكفي ('+sh.map(i=>i.name+' '+(i.color||'')).join('، ')+')');return}}const upd={status:'shipped'};if(!o.shippedAt)upd.shippedAt=Date.now();if(!o.deducted&&!o.pickup){await applyStock((o.items||[]).map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'شحن طلب '+o.customer);upd.deducted=true}await db.doc('orders/'+o.id).update(upd);toast('تم شحن الأوردر')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}
 const NOTE_DAYS=45;
+const NOTE_SECS=[['sup','أخطاء التوريد','مبالغ وُرِّدت أقل أو أعلى مما هو مسجَّل في الأوردر، دون مرتجع.'],['held','مرتجعات سُجِّلت ولم تُورَّد أموالها','سُجِّل مرتجعها وما زالت الأوردرات تحت الشحن، وتنتظر كشف المصطفى.'],['noret','أموال وُرِّدت ولم يُسجَّل مرتجعها','وُرِّد من الأوردر مبلغ أقل، ولم يُسجَّل مرتجعه بعد.']];
 function matchNotes(){const lim=Date.now()-NOTE_DAYS*864e5,out=[];
   S.orders.forEach(o=>{if(o.notesOk||o.credit||o.pickup||o.status==='cancelled')return;
-    const t=o.deliveredAt||o.returnedAt||o.partialAt||o.ts||0;if(t<lim)return;const k=[];let gap=0;
-    if(o.status==='delivered'){const g=shortGap(o);if(g){gap=g;k.push(missRet(o)?'مرتجع لم يُسجَّل (الفلوس أقل من الأوردر)':'مبلغ ناقص عن الكشف')}
-      else if(o.retFlag&&!o.partialRet&&!(o.items||[]).some(i=>i.retQty))k.push('الكشف فيه مرتجع ولم يُسجَّل')}
-    if((o.status==='returned'||o.partialRet)&&o.stockPending)k.push('مرتجع لم يصل المخزن');
-    if(k.length)out.push({o,k,gap,t})});
+    const t=o.deliveredAt||o.returnedAt||o.partialAt||o.ts||0;if(t<lim)return;let sec=null,gap=0,txt='';
+    if(o.status==='delivered'){const g=diffGap(o);
+      if(g){gap=g;if(g<0){sec='sup';txt='المبلغ الموَرَّد أعلى من المسجَّل في الأوردر'}else if(missRet(o)){sec='noret';txt='وُرِّد مبلغ أقل من قيمة الأوردر، ولم يُسجَّل المرتجع'}else{sec='sup';txt='المبلغ الموَرَّد أقل من المسجَّل في الأوردر'}}
+      else if(o.retFlag&&!o.partialRet&&!(o.items||[]).some(i=>i.retQty)){sec='noret';txt='ورد في الكشف مرتجع ولم يُسجَّل بعد'}}
+    else if(retHeld(o)&&o.partialRet){sec='held';txt='سُجِّل المرتجع، وتنتظر الأموال كشف المصطفى'}
+    if(sec)out.push({o,sec,k:[txt],gap,t})});
   return out.sort((a,b)=>b.t-a.t)}
 function viewNotes(){
-  const root=h('div'),box=h('div');const own=S.role==='owner',canOk=own||S.role==='review';
+  const root=h('div'),box=h('div');const canOk=S.role==='owner'||S.role==='review';
   const fd=ts=>ts?new Date(ts).toLocaleDateString('ar-EG',{day:'numeric',month:'long'}):'';
+  const card=({o,k,gap})=>h('div',{class:'order',style:'border:2px solid #d11a2a'},
+    h('header',{},h('span',{},h('b',{},o.customer||'—')),h('span',{class:'muted'},(o.gov||'')+' · '+fd(o.deliveredAt||o.returnedAt||o.partialAt||o.ts))),
+    h('div',{class:'muted'},(o.items||[]).map(i=>i.name+(i.color?' '+i.color:'')+' × '+fmt(i.qty)+((i.retQty||0)?' (مرتجع '+fmt(i.retQty)+')':'')).join('، ')),
+    ...k.map(x=>h('div',{style:'color:#d11a2a;font-weight:800;margin-top:4px'},'🚩 '+x+(gap?' ('+egp(Math.abs(gap))+')':''))),
+    canOk?h('div',{style:'margin-top:8px'},confirmBtn('✔ تمت المراجعة',async()=>{try{await db.doc('orders/'+o.id).update({notesOk:Date.now(),notesBy:S.name||''});toast('تم')}catch(e){toast('تعذّر الحفظ')}},'btn small ghost','nk'+o.id)):null);
   function draw(){const a=matchNotes();
-    box.replaceChildren(a.length?h('div',{},...a.map(({o,k,gap})=>h('div',{class:'order',style:'border:2px solid #d11a2a'},
-      h('header',{},h('span',{},h('b',{},o.customer||'—')),h('span',{class:'muted'},(o.gov||'')+' · '+fd(o.deliveredAt||o.returnedAt||o.ts))),
-      h('div',{class:'muted'},(o.items||[]).map(i=>i.name+(i.color?' '+i.color:'')+' × '+fmt(i.qty)+((i.retQty||0)?' (رجع '+fmt(i.retQty)+')':'')).join('، ')),
-      ...k.map(x=>h('div',{style:'color:#d11a2a;font-weight:800;margin-top:4px'},'🚩 '+x+(own&&gap&&x.indexOf('مرتجع لم يصل')<0?' ('+egp(gap)+')':''))),
-      canOk?h('div',{style:'margin-top:8px'},confirmBtn('راجعتها وتمام',async()=>{try{await db.doc('orders/'+o.id).update({notesOk:Date.now(),notesBy:S.name||''});toast('تمام')}catch(e){toast('تعذّر الحفظ')}},'btn small ghost','nk'+o.id)):null))):h('p',{class:'muted'},'مفيش ملاحظات دلوقتي. كل الأوردرات مطابقة.'))}
-  root.append(h('h2',{},'🚩 ملاحظات المطابقة'),h('p',{class:'muted',style:'margin:0 0 8px'},'أي أوردر فيه فرق في الفلوس أو مرتجع لم يتسجل أو لم يوصل المخزن (آخر '+NOTE_DAYS+' يوم).'),box);
+    box.replaceChildren(...NOTE_SECS.map(([key,ttl,sub])=>{const l=a.filter(x=>x.sec===key);
+      return h('div',{style:'margin:14px 0'},h('h3',{style:'margin:0 0 4px'},'🚩 '+ttl+' ('+fmt(l.length)+')'),h('p',{class:'muted',style:'margin:0 0 8px'},sub),l.length?h('div',{},...l.map(card)):h('p',{class:'muted'},'لا توجد ملاحظات في هذا القسم.'))}))}
+  root.append(h('h2',{},'🚩 ملاحظات المطابقة'),h('p',{class:'muted',style:'margin:0 0 8px'},'تغطي الملاحظات آخر '+NOTE_DAYS+' يومًا، وتختفي كل ملاحظة تلقائيًا عند معالجتها.'),box);
   return{el:root,init:draw,refresh:draw}}
 const urgentList=()=>S.orders.filter(isUrgent).sort((a,b)=>(a.ts||0)-(b.ts||0));
 function viewUrgent(){
