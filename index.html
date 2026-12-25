@@ -1990,6 +1990,11 @@ function viewReturns(){
   const badge=o=>h('span',{style:'background:'+(COL[o.status]||'#777')+';color:#fff;padding:8px 18px;border-radius:999px;font-weight:800;font-size:1.1rem'},STATUS[o.status]);
   const itemsTxt=o=>(o.items||[]).map(i=>i.name+(i.color?' '+i.color:'')+' × '+fmt(i.qty)+((i.retQty||0)?' (رجع '+fmt(i.retQty)+')':'')).join('، ');
   const doFull=async(o,retShip)=>{try{const upd={status:'returned',returnedAt:Date.now(),retShip,retBy:S.name||''};if(o.deducted){await applyStock(o.items.map(i=>({pid:i.pid,color:i.color,delta:i.qty-(i.retQty||0)})),'مرتجع '+o.customer);upd.deducted=false;upd.restocked=true}await db.doc('orders/'+o.id).update(upd);toast('تم تسجيل المرتجع الكلي');st.id='';draw()}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}};
+  const arrive=async o0=>{const o=S.orders.find(x=>x.id===o0.id)||o0;if(!o.stockPending){toast('القطعة اتسجّلت قبل كده');return}
+    o.stockPending=null;/* يمنع الضغط المزدوج فورًا */
+    try{if(o.deducted)await applyStock((o.items||[]).map(i=>({pid:i.pid,color:i.color,delta:i.qty-(i.retQty||0)})),'مرتجع '+o.customer);await db.doc('orders/'+o.id).update({deducted:false,restocked:true,stockPending:null,restockBy:S.name||ROLES[S.role]||'',restockAt:Date.now()});toast('✅ القطعة دخلت المخزن')}
+    catch(e){o.stockPending=true;toast('تعذّر الحفظ: '+(e.message||e.code))}};
+  const stockLine=o=>{if(o.stockPending)return h('div',{style:'margin-top:6px'},h('div',{style:'color:#c25a08;font-weight:800'},'⏳ مستنية القطعة: لسه ما دخلتش المخزن'),['owner','office','review'].includes(S.role)?h('button',{class:'btn small',type:'button',style:'margin-top:6px',onclick:()=>arrive(o)},'📦 القطعة وصلت (ضيفيها للمخزن)'):null);if(o.status==='returned')return h('div',{style:'margin-top:6px;color:#1a7f3c;font-weight:800'},'✅ المرتجع اتسجّل');return null};
   function partPanel(o){
     const rows=(o.items||[]).map((i,ix)=>{const left=i.qty-(i.retQty||0);const cb=h('input',{type:'checkbox','aria-label':'رجع',style:'width:22px;height:22px'}),n=h('input',{type:'number',min:1,max:left,value:left>1?1:left,style:'width:70px','aria-label':'العدد الراجع',oninput:()=>{cb.checked=true}});if(left<=0){cb.disabled=true;n.disabled=true}return{i,ix,left,cb,n}});
     const go=h('button',{class:'btn',type:'button',onclick:async()=>{
@@ -2005,7 +2010,7 @@ function viewReturns(){
     const open=st.id===o.id;
     return h('div',{class:'order'},
       h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'},h('strong',{style:'font-size:1.1rem'},o.customer),badge(o)),
-      h('div',{class:'muted'},(o.phone||'')+(o.gov?' · '+o.gov:'')),h('div',{},itemsTxt(o)),heldNote(o),missNote(o),
+      h('div',{class:'muted'},(o.phone||'')+(o.gov?' · '+o.gov:'')),h('div',{},itemsTxt(o)),heldNote(o),missNote(o),stockLine(o),
       h('div',{class:'muted',style:'font-size:.9rem'},'سُجّل: '+fd(o.ts)+(o.shippedAt?' · شُحن: '+fd(o.shippedAt):'')+(o.deliveredAt?' · سُلّم: '+fd(o.deliveredAt):'')),
       (o.status==='shipped'||o.status==='delivered')?h('div',{class:'row',style:'margin-top:8px'},
         h('button',{class:'btn small'+(open&&st.kind==='full'?'':' ghost'),type:'button',onclick:()=>{st.id=(open&&st.kind==='full')?'':o.id;st.kind='full';draw()}},'مرتجع كلي'),
@@ -2025,7 +2030,7 @@ function viewReturns(){
     const tsOf=o=>o.returnedAt||o.partialAt||o.ts||0;
     let a=S.orders.filter(o=>o.status==='returned'||o.partialRet).sort((x,y)=>tsOf(y)-tsOf(x));
     if(rDay.value)a=a.filter(o=>dKey(tsOf(o))===rDay.value);else a=a.slice(0,150);
-    const card=o=>h('div',{class:'order'},h('header',{},h('span',{},o.customer),h('span',{class:'pill '+(o.status==='returned'?'bad':'orange')},o.status==='returned'?'مرتجع كلي':'مرتجع جزئي')),(()=>{const its=o.status==='returned'?(o.items||[]).map(i=>({...i,qty:i.qty-(i.retQty||0)})).filter(i=>i.qty>0):(o.items||[]).filter(i=>i.retQty).map(i=>({...i,qty:i.retQty}));return its.length?rcLines(its):null})(),heldNote(o),missNote(o),(o.status==='returned'&&(o.retShip==='refused'||o.retShip==='unreach'||o.retShip==='paid'))?h('div',{class:'muted'},o.retShip==='refused'?'رفضت دفع الشحن':o.retShip==='unreach'?'لم يُستدل على العميلة':'دفعت الشحن'):null,undoBtn(o));
+    const card=o=>h('div',{class:'order'},h('header',{},h('span',{},o.customer),h('span',{class:'pill '+(o.status==='returned'?'bad':'orange')},o.status==='returned'?'مرتجع كلي':'مرتجع جزئي')),(()=>{const its=o.status==='returned'?(o.items||[]).map(i=>({...i,qty:i.qty-(i.retQty||0)})).filter(i=>i.qty>0):(o.items||[]).filter(i=>i.retQty).map(i=>({...i,qty:i.retQty}));return its.length?rcLines(its):null})(),heldNote(o),missNote(o),stockLine(o),(o.status==='returned'&&(o.retShip==='refused'||o.retShip==='unreach'||o.retShip==='paid'))?h('div',{class:'muted'},o.retShip==='refused'?'رفضت دفع الشحن':o.retShip==='unreach'?'لم يُستدل على العميلة':'دفعت الشحن'):null,undoBtn(o));
     const groups={};a.forEach(o=>{(groups[dKey(tsOf(o))]=groups[dKey(tsOf(o))]||[]).push(o)});
     const keys=Object.keys(groups).sort().reverse();
     recent.replaceChildren(h('h2',{},'المرتجعات يوم بيوم'),h('div',{class:'row'},h('label',{},'اختاري يوم',rDay),rDay.value?h('button',{class:'btn small ghost',type:'button',onclick:()=>{rDay.value='';drawRecent()}},'عرض كل الأيام'):null),
