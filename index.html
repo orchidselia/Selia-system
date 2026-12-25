@@ -2248,15 +2248,15 @@ function viewHome(){
 const isUrgent=o=>!o.pickup&&['new','pending','confirmed'].includes(o.status)&&/ضروري|مستعجل/.test(norm(o.note));
 async function quickShip(o){try{if(o.status==='pending'&&!pendingState().ready.has(o.id)){toast('⛔ فيه قطع مش متوفرة للأوردر ده');return}if(!o.deducted&&!o.pickup){const sh=shortItems(o.items);if(sh.length){await db.doc('orders/'+o.id).update({status:'pending'});toast('لا يمكن الشحن: الرصيد لا يكفي ('+sh.map(i=>i.name+' '+(i.color||'')).join('، ')+')');return}}const upd={status:'shipped'};if(!o.shippedAt)upd.shippedAt=Date.now();if(!o.deducted&&!o.pickup){await applyStock((o.items||[]).map(i=>({pid:i.pid,color:i.color,delta:-i.qty})),'شحن طلب '+o.customer);upd.deducted=true}await db.doc('orders/'+o.id).update(upd);toast('تم شحن الأوردر')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}
 const NOTE_DAYS=45;
-const NOTE_SECS=[['sup','أخطاء التوريد','مبالغ وُرِّدت أقل أو أعلى مما هو مسجَّل في الأوردر، دون مرتجع.','🔴','#d11a2a'],['held','مرتجعات سُجِّلت ولم تُورَّد أموالها','سُجِّل مرتجعها وما زالت الأوردرات تحت الشحن، وتنتظر كشف المصطفى.','🟡','#c9a227'],['noret','أموال وُرِّدت ولم يُسجَّل مرتجعها','وُرِّد من الأوردر مبلغ أقل، ولم يُسجَّل مرتجعه بعد.','⚫','#555'],['wait','مرتجعات أُدرجت في الكشف ولم تصل قطعتها','وردت في كشف المصطفى مرتجعة، وما زالت قيمتها محسوبة عنده إلى أن تصل القطعة.','🔵','#1f6fd1']];
+const NOTE_SECS=[['sup','أخطاء التوريد','مبالغ وُرِّدت أقل أو أعلى مما هو مسجَّل في الأوردر، دون مرتجع.','🔴','#d11a2a'],['held','مرتجعات سُجِّلت ولم تُورَّد أموالها','سُجِّل مرتجعها وما زالت الأوردرات تحت الشحن، وتنتظر كشف المصطفى.','🟡','#c9a227'],['wait','مرتجعات في الكشف ولم تصل قطعتها','وردت في كشف المصطفى مرتجعة (كلي أو جزئي)، وما زالت قيمتها محسوبة عنده إلى أن تصل القطعة ويسجّلها المكتب.','🔵','#1f6fd1']];
 function matchNotes(){const lim=Date.now()-NOTE_DAYS*864e5,out=[];
   S.orders.forEach(o=>{if(o.notesOk||o.credit||o.pickup||o.status==='cancelled')return;
     const t=o.deliveredAt||o.returnedAt||o.partialAt||o.ts||0;if(t<lim)return;let sec=null,gap=0,txt='';
     if(o.status==='delivered'){const g=diffGap(o);
-      if(g){gap=g;if(g<0){sec='sup';txt='المبلغ الموَرَّد أعلى من المسجَّل في الأوردر'}else if(missRet(o)&&o.retFlag){sec='noret';txt='وُرِّد مبلغ أقل من قيمة الأوردر، ولم يُسجَّل المرتجع'}else{sec='sup';txt=missRet(o)?'خطأ: وُرِّد أقل من قيمة الأوردر ولا يوجد مرتجع في الكشف، راجعوا هل خرجت كل القطع':'المبلغ الموَرَّد أقل من المسجَّل في الأوردر'}}
-      else if(o.retFlag&&!o.partialRet&&!(o.items||[]).some(i=>i.retQty)){sec='noret';txt='ورد في الكشف مرتجع ولم يُسجَّل بعد'}}
+      if(g){gap=g;if(g<0){sec='sup';txt='المبلغ الموَرَّد أعلى من المسجَّل في الأوردر'}else if(missRet(o)&&o.retFlag){sec='wait';txt='مرتجع جزئي: وُرِّد مبلغ أقل من قيمة الأوردر، ولم يُسجَّل المرتجع'}else{sec='sup';txt=missRet(o)?'خطأ: وُرِّد أقل من قيمة الأوردر ولا يوجد مرتجع في الكشف، راجعوا هل خرجت كل القطع':'المبلغ الموَرَّد أقل من المسجَّل في الأوردر'}}
+      else if(o.retFlag&&!o.partialRet&&!(o.items||[]).some(i=>i.retQty)){sec='wait';txt='مرتجع جزئي: ورد في الكشف ولم يُسجَّل بعد'}}
     else if(retHeld(o)&&o.partialRet){sec='held';txt='سُجِّل المرتجع، وتنتظر الأموال كشف المصطفى'}
-    else if(o.status==='returned'&&o.stockPending){sec='wait';txt='أُدرج في الكشف مرتجعًا ولم تصل القطعة بعد'}
+    else if(o.status==='returned'&&o.stockPending){sec='wait';txt='مرتجع كلي: أُدرج في الكشف ولم تصل القطعة بعد'}
     if(sec)out.push({o,sec,k:[txt],gap,t})});
   return out.sort((a,b)=>b.t-a.t)}
 function viewNotes(){
