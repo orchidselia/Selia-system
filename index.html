@@ -1006,7 +1006,7 @@ function viewOrders(){
   const root=h('div');const st={items:[],filter:(S.role==='warehouse'||S.role==='office')?'prep':'all',last:null,q:'',old:false};
   const f={customer:h('input',{id:'o-name'}),phone:h('input',{id:'o-phone',type:'tel',inputmode:'tel'}),phone2:h('input',{id:'o-phone2',type:'tel',inputmode:'tel','aria-label':'موبايل تاني (اختياري)'}),gov:h('select',{id:'o-gov'},GOVS.map(g=>h('option',{},g))),ship:h('input',{id:'o-ship',type:'number',min:0,value:70}),note:h('input',{id:'o-note'}),addr:h('input',{id:'o-addr'})};
   const itemsBox=h('div'),listBox=h('div'),availBox=h('div'),chips=h('div',{class:'chips'}),lastBox=h('div');
-  const nameQ=h('input',{type:'search',id:'o-search',placeholder:'🔍 اسم أو رقم','aria-label':'بحث عن طلب'});nameQ.addEventListener('input',()=>drawList());
+  const nameQ=h('input',{type:'search',id:'o-search',placeholder:(S.role==='owner'||S.role==='office')?'🔍 اسم عميلة أو رقم أو موديل':'🔍 اسم أو رقم','aria-label':'بحث عن طلب'});nameQ.addEventListener('input',()=>drawList());
   const dayIn=h('input',{type:'date',id:'o-day','aria-label':'يوم معين',lang:'en',dir:'ltr'});dayIn.addEventListener('change',()=>drawList());
   const aq=h('input',{id:'o-avail',type:'search',placeholder:'اكتبي اسم الموديل لتري الألوان المتاحة'});
   aq.addEventListener('input',()=>{st.q=aq.value.trim().toLowerCase();drawAvail()});
@@ -1090,7 +1090,7 @@ function viewOrders(){
     const isPrep=o=>o.status==='new'||o.status==='confirmed'||((S.role==='office'||S.role==='warehouse')&&o.status==='pending');chips.replaceChildren(...['prep','all','wholesale',...Object.keys(STATUS)].filter(k=>!noNums()||!['shipped','delivered','returned'].includes(k)).map(k=>h('button',{type:'button','data-k':k,'aria-pressed':String(st.filter===k),onclick:()=>{st.filter=k;drawList()}},k==='all'?'الكل':k==='wholesale'?'جملة'+(noNums()?'':' '+fmt(S.orders.filter(o=>o.wholesale).length)):k==='prep'?'للتجهيز'+(noNums()?'':' '+fmt(S.orders.filter(isPrep).length)):STATUS[k]+(noNums()?'':' '+fmt(S.orders.filter(o=>o.status===k).length)))));
     const dk=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
     const nq=norm(toEn(nameQ.value.trim()));
-    const a=S.orders.filter(o=>nq?(norm(o.customer).includes(nq)||String(o.phone||'').includes(nq)||String(o.phone2||'').includes(nq)):(st.filter==='all'||(st.filter==='wholesale'?!!o.wholesale:st.filter==='prep'?isPrep(o):st.filter==='ship'?(isPrep(o)||pendingState().ready.has(o.id)):o.status===st.filter))&&(!dayIn.value||ordDay(o)===dayIn.value)).sort((x,y)=>y.ts-x.ts).slice(0,300);
+    const a=S.orders.filter(o=>nq?(norm(o.customer).includes(nq)||String(o.phone||'').includes(nq)||String(o.phone2||'').includes(nq)||(nq.length>=3&&(S.role==='owner'||S.role==='office')&&(o.items||[]).some(i=>norm(i.name||'').includes(nq)))):(st.filter==='all'||(st.filter==='wholesale'?!!o.wholesale:st.filter==='prep'?isPrep(o):st.filter==='ship'?(isPrep(o)||pendingState().ready.has(o.id)):o.status===st.filter))&&(!dayIn.value||ordDay(o)===dayIn.value)).sort((x,y)=>y.ts-x.ts).slice(0,300);
     if(!a.length){listBox.replaceChildren(empty(nq?'لا يوجد طلب بهذا الاسم.':'لا توجد طلبات هنا.'));return}
     const allowed=ALLOW[S.role]||[];const pst=pendingState();
     const numOf={};{const byDay={};(S._ordAll||S.orders).forEach(o=>{(byDay[ordDay(o)]=byDay[ordDay(o)]||[]).push(o)});Object.values(byDay).forEach(l=>l.sort((x,y)=>x.ts-y.ts).forEach((o,i)=>numOf[o.id]=i+1))}
@@ -1128,7 +1128,10 @@ function viewOrders(){
     });
     const groups=[];a.forEach((o,ix)=>{const k=ordDay(o);let g=groups[groups.length-1];if(!g||g.k!==k){g={k,ts:new Date(k+'T12:00:00').getTime(),os:[],cs:[]};groups.push(g)}g.os.push(o);g.cs.push(cards[ix])});
     const todayK=curOrdDay(),yestK=addDay(todayK,-1);
-    listBox.replaceChildren(...groups.flatMap(g=>{
+    const mset=nq&&nq.length>=3&&(S.role==='owner'||S.role==='office')?a.filter(o=>(o.items||[]).some(i=>norm(i.name||'').includes(nq))):[];let banner=null;
+    if(mset.length){const sc={},pc={};let pcs=0,rets=0;mset.forEach(o=>{sc[o.status]=(sc[o.status]||0)+1;(o.items||[]).filter(i=>norm(i.name||'').includes(nq)).forEach(i=>{pcs+=i.qty||0;rets+=(o.status==='returned'?(i.qty||0):(i.retQty||0))})});
+      banner=h('div',{class:'card',style:'border:2px solid var(--gold);margin-bottom:8px'},h('strong',{},'🔎 الموديل ده: '+fmt(mset.length)+' أوردر · '+fmt(pcs)+' قطعة'+(rets?' · رجع منها '+fmt(rets):'')),h('div',{class:'muted',style:'margin-top:4px'},['new','confirmed','pending','shipped','delivered','returned','cancelled'].filter(k=>sc[k]).map(k=>STATUS[k]+' '+fmt(sc[k])).join(' · ')))}
+    listBox.replaceChildren(...(banner?[banner]:[]),...groups.flatMap(g=>{
       const nm=g.k===todayK?'اليوم':g.k===yestK?'أمس':'';
       const act=g.os.filter(o=>o.status!=='cancelled'&&o.status!=='returned');
       const tot=act.reduce((s,o)=>s+orderTotal(o),0);
