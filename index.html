@@ -1282,7 +1282,7 @@ function viewReceipts(){
       if(!st.items.length){toast('أضيفي صنفًا للاستلام');return}
       const sup=S.suppliers.find(x=>x.id===supSel.value);const total=st.items.reduce((s,i)=>s+i.unitCost*i.qty,0);
       try{await applyStock(st.items.map(i=>({pid:i.pid,color:i.color,delta:i.qty})),'استلام'+(sup?' من '+sup.name:''));logInv('📦 سجّل استلام مخزون'+(sup?' من '+sup.name:'')+' ('+st.items.length+' صنف)');
-        await db.collection('purchases').add({ts:Date.now(),supplierId:sup?sup.id:'',supplierName:sup?sup.name:'',items:st.items,total,priced:st.items.every(i=>i.unitCost>0),note:note.value.trim(),by:S.name||'',fabPending:true});
+        await db.collection('purchases').add({ts:Date.now(),supplierId:sup?sup.id:'',supplierName:sup?sup.name:'',items:st.items,total,priced:st.items.every(i=>i.unitCost>0),note:note.value.trim(),by:S.name||'',fabPending:true,...(sup&&sup.id==='sp_mohamed_work'?{strassPending:true}:{})});
         st.items=[];note.value='';drawItems();toast('تم تسجيل الاستلام وإضافته إلى المخزون')}catch(e){toast('تعذّر الحفظ: '+(e.message||e.code))}}},'تسجيل الاستلام')));
   function drawList(){
     const keepSup=supSel.value;
@@ -2476,7 +2476,7 @@ function render0(){
   const ae=document.activeElement,isIn=ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox'&&ae.type!=='radio'&&ae.type!=='file',
     key=isIn?(ae.id?'#'+CSS.escape(ae.id):ae.getAttribute('aria-label')?'[aria-label="'+ae.getAttribute('aria-label').replace(/"/g,'\\"')+'"]':ae.placeholder?'[placeholder="'+ae.placeholder.replace(/"/g,'\\"')+'"]':''):'',
     val=isIn?ae.value:'',sp=isIn&&ae.selectionStart!=null?ae.selectionStart:null,ep=isIn&&ae.selectionEnd!=null?ae.selectionEnd:null,inMain=isIn&&!!ae.closest('#main');
-  applyOrdVis();drawNotice();if(S.tab&&S.views[S.tab])S.views[S.tab].refresh();drawAlerts();autoSal();autoRent();autoFab();
+  applyOrdVis();drawNotice();if(S.tab&&S.views[S.tab])S.views[S.tab].refresh();drawAlerts();autoSal();autoRent();autoFab();autoStrass();
   if(isIn&&key&&inMain&&document.activeElement!==ae){try{const n=document.querySelector('#main '+key);if(n&&n!==ae&&n.tagName===ae.tagName){if(n.value!==val&&!n.value)n.value=val;n.focus();if(sp!=null)n.setSelectionRange(sp,ep)}}catch(e){}}
 }
 let _rt=0;function render(){clearTimeout(_rt);_rt=setTimeout(render0,150)}
@@ -2524,6 +2524,20 @@ async function fabSync(ref,newCuts,who){
     await db.doc('assets/'+id).update(metered?{meters,value:Math.round(meters*(a.ppm||0)),cuts:[...keep,...add],ts:Date.now()}:{value,cuts:[...keep,...add],ts:Date.now()})}
   return tot}
 let _fabBusy=false;
+let _strBusy=false;
+async function autoStrass(){
+  if(_strBusy||S.role!=='owner'||S.deputy||!(S._ld&&S._ld.assets&&S._ld.purchases&&S._ld.suppliers))return;
+  const todo=(S.purchases||[]).filter(p=>p.strassPending&&!p.strassDone&&(p.items||[]).length);if(!todo.length)return;
+  _strBusy=true;
+  try{const msp=S.suppliers.find(x=>x.id==='sp_mina_strass');
+    const prOf=pid=>{const c=(S.costs||[]).find(x=>x.pid===pid);if(c&&Number(c.str)>0)return Number(c.str);const e=((msp&&msp.priceList)||[]).find(x=>x.pid===pid);return e?Number(e.price)||0:0};
+    for(const p of todo){const items=[],miss=[];(p.items||[]).forEach(i=>{const pr=prOf(i.pid);if(pr>0&&(i.qty||0)>0)items.push({pid:i.pid,name:i.name,color:i.color||'',qty:i.qty,unitCost:pr});else if(!miss.includes(i.name))miss.push(i.name)});
+      await db.doc('purchases/'+p.id).update({strassPending:false,strassDone:true,strassMissing:miss});
+      try{if(items.length){const tot=items.reduce((t,i)=>t+i.qty*i.unitCost,0);await db.doc('purchases/pur_strass_rc_'+p.id).set({ts:Date.now(),supplierId:'sp_mina_strass',supplierName:(msp&&msp.name)||'أم مينا',items,total:tot,priced:true,noStock:true,note:'استراس تلقائي من استلام أحمد',by:'تلقائي',src:p.id});toast('💎 اتضاف على حساب أم مينا '+egp(tot)+(miss.length?' · مفيش سعر استراس لـ: '+miss.join('، '):''))}}
+      catch(e){await db.doc('purchases/'+p.id).update({strassPending:true,strassDone:false}).catch(()=>{});throw e}}}
+  catch(e){toast('تعذّر تسجيل الاستراس تلقائيًا: '+(e.message||e.code))}
+  finally{_strBusy=false}
+}
 async function autoFab(){
   if(_fabBusy||S.role!=='owner'||S.deputy||!(S._ld&&S._ld.assets&&S._ld.purchases))return;
   const todo=(S.purchases||[]).filter(p=>p.fabPending&&!p.fabDone&&(p.items||[]).length);if(!todo.length)return;
