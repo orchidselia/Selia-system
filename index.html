@@ -1865,6 +1865,8 @@ async function pdfRows(file){
     const r=pdfAlign(its);if(!r.length)continue;
     if(n===1||!head){head=r[0];rows.push(...r)}else{const isHead=x=>x.length===head.length&&x.filter((c,k)=>c===head[k]).length>=Math.max(2,head.length-2);rows.push(...r.filter(x=>!isHead(x)))}}
   return rows.filter(r=>r.some(c=>String(c||'').trim()))}
+const shNz=x=>String(x||'').normalize('NFKC').replace(/[\u064B-\u0652]/g,'').replace(/چ/g,'ج').replace(/(^|\s)د\s*\//g,'$1دكتور ').replace(/\//g,' ').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ﷴ/g,'محمد').replace(/(^|\s)(ابو|عبد)(?=[\u0621-\u064A]{2,})/g,'$1$2 ');
+const shTk=x=>shNz(x).split(/\s+/).filter(w=>w.length>1&&!/^(مدام|السيده|ست|الحاج|حاجه|استاذ)$/.test(w));
 function sheetParse(rows){
   const nrm=t=>String(t||'').normalize('NFKC').replace(/ﷴ/g,'محمد').replace(/[ً-ْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
   const rx={pol:/بوليص|polisa|awb|شحنه|tracking|كود|barcode/,phone:/تليفون|تلفون|موبايل|هاتف|رقم العميل|phone|mobile/,name:/الاسم|العميل|المستلم|name/,amt:/المبلغ|المطلوب|amount|cod|التحصيل|قيمه|الاجمالي/,coll:/المحصل/,net:/الصافي/,note:/ملاحظ|note/,stat:/الحال|status/};
@@ -1905,15 +1907,16 @@ function viewRecon(){
     for(const r of up.res.rows){
       let m=r.pol?cand.filter(o=>!used.has(o.id)&&String(o.polisa||'')===r.pol):[],how='بوليصة';
       if(!m.length&&r.phone){m=cand.filter(o=>!used.has(o.id)&&pnorm(o.phone)===r.phone);how='تليفون'}
-      if(!m.length&&r.name){const tk=x=>String(x||'').normalize('NFKC').replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ﷴ/g,'محمد').split(/\s+/).filter(w=>w.length>1&&!/^(مدام|السيده|ست|الحاج|حاجه|استاذ)$/.test(w)),a=tk(r.name);
+      if(!m.length&&r.name){const tk=shTk,a=tk(r.name);
         const sc=o=>{const bb=tk(o.customer);return a.filter(w=>bb.some(v=>v===w||(w.length>3&&(v.startsWith(w)||w.startsWith(v))))).length};
-        m=cand.filter(o=>!used.has(o.id)&&a.length&&sc(o)>=Math.min(2,a.length,tk(o.customer).length));how='اسم'}
-      if(!m.length){const all=S._ordAll||S.orders,tk2=x=>String(x||'').normalize('NFKC').replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').split(/\s+/).filter(w=>w.length>1&&!/^(مدام|الحاج)$/.test(w)),a2=tk2(r.name);
+        m=cand.filter(o=>!used.has(o.id)&&a.length&&sc(o)>=Math.min(2,a.length,tk(o.customer).length));how='اسم';
+        if(m.length>1){const full=o=>{const bb=tk(o.customer);return bb.length&&bb.every(v=>a.some(w=>w===v||(w.length>3&&(v.startsWith(w)||w.startsWith(v)))))?0:1},ad=o=>r.amt?Math.min(Math.abs(r.amt-(orderTotal(o)+(o.shipping||0))),Math.abs(r.amt-orderTotal(o))):0,key=o=>[full(o),-sc(o),ad(o)];m.sort((x,y)=>{const A=key(x),B=key(y);return A[0]-B[0]||A[1]-B[1]||A[2]-B[2]});const k0=key(m[0]),k1=key(m[1]);r._rk=k0.join()===k1.join()?'tie':'ok'}}
+      if(!m.length){const all=S._ordAll||S.orders,tk2=shTk,a2=tk2(r.name);
         let k=r.pol?all.find(o=>String(o.polisa||'')===r.pol):null;if(!k&&r.phone)k=all.find(o=>pnorm(o.phone)===r.phone&&o.status!=='shipped');
         if(!k&&a2.length)k=all.find(o=>o.status!=='shipped'&&['delivered','returned','cancelled'].includes(o.status)&&(()=>{const b=tk2(o.customer);return a2.filter(w=>b.some(v=>v===w||(w.length>3&&(v.startsWith(w)||w.startsWith(v))))).length>=Math.min(a2.length,2)})());
         r.known=k||null;miss.push(r);continue}
       let o=m[0],amb=false;
-      if(m.length>1){const sc=x=>r.amt?Math.min(Math.abs(r.amt-tot(x)),Math.abs(r.amt-orderTotal(x))):0;m.sort((a,b)=>sc(a)-sc(b));o=m[0];amb=sc(m[0])===sc(m[1])}
+      if(m.length>1){if(how==='اسم'&&r._rk){o=m[0];amb=r._rk==='tie'}else{const sc=x=>r.amt?Math.min(Math.abs(r.amt-tot(x)),Math.abs(r.amt-orderTotal(x))):0;m.sort((a,b)=>sc(a)-sc(b));o=m[0];amb=sc(m[0])===sc(m[1])}}
       used.add(o.id);const act=r.stat&&RETRX.test(r.stat)?'ret':(r.zero||(r.stat&&!DELRX.test(r.stat))?'skip':'del');
       items.push({r,o,how,amb,act,part:act==='del'&&/مرتجع|راجع/.test(String(r.note||'')),diff:r.amt?r.amt-tot(o):null})}
     const extra=[];
